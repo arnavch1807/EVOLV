@@ -16,7 +16,7 @@ from sqlalchemy import Engine, create_engine, inspect, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
 
-from app.config import Settings
+from app.config import Settings, get_settings
 from app.database import Base, create_db_engine, get_db
 from app.main import create_app
 from app.models.auth import UserSession
@@ -71,6 +71,9 @@ def pg_engine() -> Generator[Engine, None, None]:
     # Ensure schema starts from a clean migrated state for this module.
     cfg = _make_alembic_config(pg_url)
     command.upgrade(cfg, "head")
+    with engine.connect() as conn:
+        current_rev = conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
+        assert current_rev == "0004_auth_users_and_sessions"
     try:
         yield engine
     finally:
@@ -89,7 +92,7 @@ def pg_db_factory(
                 "TRUNCATE TABLE "
                 "xp_ledger, legacy_migration_records, nutrition_targets, "
                 "meal_entries, meals, workout_sets, workout_exercises, "
-                "workout_sessions, exercises, users RESTART IDENTITY CASCADE"
+                "workout_sessions, user_sessions, exercises, users RESTART IDENTITY CASCADE"
             )
         )
         seed_exercises(db)
@@ -126,18 +129,46 @@ def pg_client(
 def test_postgres_migrations_constraints_and_downgrade_roundtrip(pg_engine: Engine) -> None:
     cfg = _make_alembic_config(_get_pg_url())
 
-    # Downgrade one revision and re-upgrade cleanly.
-    command.downgrade(cfg, "-1")
-    insp_mid = inspect(pg_engine)
-    mid_indexes = {idx["name"] for idx in insp_mid.get_indexes("workout_sessions")}
-    assert "uq_workout_sessions_one_active_per_user" not in mid_indexes
+    try:
+        # Downgrade 0004 -> 0003 and verify auth schema removal.
+        command.downgrade(cfg, "0003_unique_active_workout")
+        insp_0003 = inspect(pg_engine)
+        assert "user_sessions" not in set(insp_0003.get_table_names())
+        user_cols_0003 = {col["name"] for col in insp_0003.get_columns("users")}
+        assert "password_hash" not in user_cols_0003
 
-    command.upgrade(cfg, "head")
+        # Downgrade 0003 -> 0002 and verify partial active-workout index removal.
+        command.downgrade(cfg, "0002_legacy_migration_records")
+        insp_0002 = inspect(pg_engine)
+        mid_indexes = {idx["name"] for idx in insp_0002.get_indexes("workout_sessions")}
+        assert "uq_workout_sessions_one_active_per_user" not in mid_indexes
+    finally:
+        command.upgrade(cfg, "head")
+
+    with pg_engine.connect() as conn:
+        head_rev = conn.execute(text("SELECT version_num FROM alembic_version")).scalar_one()
+        assert head_rev == "0004_auth_users_and_sessions"
+
     insp = inspect(pg_engine)
-
     expected_tables = set(Base.metadata.tables.keys())
     actual_tables = set(insp.get_table_names()) - {"alembic_version"}
     assert expected_tables == actual_tables
+
+    user_cols = {col["name"] for col in insp.get_columns("users")}
+    assert {
+        "password_hash",
+        "auth_provider",
+        "is_active",
+        "is_email_verified",
+        "token_version",
+        "last_login_at",
+    }.issubset(user_cols)
+
+    user_indexes = {idx["name"] for idx in insp.get_indexes("users")}
+    assert "uq_users_email_lower" in user_indexes
+
+    session_uqs = {uq["name"] for uq in insp.get_unique_constraints("user_sessions")}
+    assert "uq_user_sessions_token_hash" in session_uqs
 
     workout_indexes = {idx["name"] for idx in insp.get_indexes("workout_sessions")}
     assert "uq_workout_sessions_one_active_per_user" in workout_indexes
@@ -154,19 +185,19 @@ def test_postgres_migrations_constraints_and_downgrade_roundtrip(pg_engine: Engi
 
 def test_postgres_config_pool_and_production_dev_header_blocked(pg_engine: Engine) -> None:
     assert pg_engine.pool._pre_ping is True
-    prod_app = create_app(
-        Settings(
-            DATABASE_URL=_get_pg_url(),
-            APP_ENV="production",
-            AUTH_JWT_SECRET="ci-test-production-jwt-secret-32-chars-min",
-        )
+    prod_settings = Settings(
+        DATABASE_URL=_get_pg_url(),
+        APP_ENV="production",
+        AUTH_JWT_SECRET="ci-test-production-jwt-secret-32-chars-min",
     )
+    prod_app = create_app(prod_settings)
+    prod_app.dependency_overrides[get_settings] = lambda: prod_settings
     with TestClient(prod_app) as prod_client:
         res = prod_client.get(
             "/api/v1/workouts/active",
             headers={"X-Dev-User-Id": str(uuid.uuid4())},
         )
-        assert res.status_code in (401, 403)
+        assert res.status_code == 501
 
 
 def test_postgres_numeric_precision_timestamps_and_on_delete_set_null(
