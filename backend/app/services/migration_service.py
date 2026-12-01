@@ -7,6 +7,7 @@ from datetime import datetime, timezone
 from decimal import Decimal
 
 from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
 from app.models.migration import LegacyMigrationRecord
@@ -473,7 +474,26 @@ def import_legacy_v1_data(
             summary_json=result.model_dump_json(),
         )
     )
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        concurrent_record = db.scalar(
+            select(LegacyMigrationRecord).where(
+                LegacyMigrationRecord.user_id == user_id,
+                LegacyMigrationRecord.migration_id == payload.migration_id,
+            )
+        )
+        if concurrent_record is not None:
+            if concurrent_record.payload_hash != payload_hash:
+                raise MigrationConflictError(
+                    "Migration ID already exists with a different payload."
+                )
+            replay_data = json.loads(concurrent_record.summary_json)
+            replay_data["idempotent_replay"] = True
+            return LegacyMigrationResultResponse.model_validate(replay_data)
+        raise
+
     return result
 
 

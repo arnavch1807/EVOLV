@@ -7,7 +7,7 @@ from datetime import datetime, timezone
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, event, select
-from sqlalchemy.exc import OperationalError
+from sqlalchemy.exc import IntegrityError, OperationalError
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
@@ -414,3 +414,68 @@ def test_rollback_on_failure_and_production_guard(
             headers=headers,
         )
         assert prod_resp.status_code == 501
+
+
+def test_concurrent_duplicate_migration_commit_returns_idempotent_replay(
+    client: TestClient,
+    db_factory,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    TestingSession, user_a_id, _ = db_factory
+    headers = _headers(user_a_id)
+    payload = _sample_payload("mig-concurrent-001")
+
+    # First request commits normally
+    first = client.post(
+        "/api/v1/migrations/legacy-v1/import",
+        json=payload,
+        headers=headers,
+    )
+    assert first.status_code == 200
+
+    # Simulate a racing second request that passed the initial SELECT before first committed
+    from app.services import migration_service
+
+    original_compute = migration_service._compute_payload_hash
+    real_commit = Session.commit
+    injected = False
+
+    def _race_commit(self: Session) -> None:
+        nonlocal injected
+        if not injected:
+            injected = True
+            raise IntegrityError(
+                "INSERT INTO legacy_migration_records",
+                {},
+                Exception("UNIQUE constraint failed"),
+            )
+        real_commit(self)
+
+    # Bypass initial check once by returning None on the first scalar lookup for LegacyMigrationRecord
+    real_scalar = Session.scalar
+    skipped_first_lookup = False
+
+    def _race_scalar(self: Session, statement, *args, **kwargs):
+        nonlocal skipped_first_lookup
+        if (
+            not skipped_first_lookup
+            and "legacy_migration_records" in str(statement)
+        ):
+            skipped_first_lookup = True
+            return None
+        return real_scalar(self, statement, *args, **kwargs)
+
+    monkeypatch.setattr(Session, "scalar", _race_scalar)
+    monkeypatch.setattr(Session, "commit", _race_commit)
+    race_resp = client.post(
+        "/api/v1/migrations/legacy-v1/import",
+        json=payload,
+        headers=headers,
+    )
+    monkeypatch.undo()
+    assert original_compute is not None
+
+    assert race_resp.status_code == 200
+    assert race_resp.json()["idempotent_replay"] is True
+    with TestingSession() as db:
+        assert len(db.scalars(select(LegacyMigrationRecord)).all()) == 1

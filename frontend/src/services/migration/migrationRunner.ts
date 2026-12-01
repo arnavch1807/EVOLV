@@ -74,8 +74,11 @@ export async function runSafeLegacyMigration(
     triggerDownload: options.triggerBackupDownload ?? true,
   })
 
-  // 2. Stable migration_id for safe retries on timeout/interruption
+  // 2. Capture pre-import backend counts for delta verification, then import with stable migration_id
   const migrationId = getOrCreateMigrationId(preview, storage)
+  const preStatus = await fetchLegacyMigrationStatus(migrationId).catch(
+    () => null
+  )
   let result: LegacyMigrationResultDto
 
   try {
@@ -97,20 +100,51 @@ export async function runSafeLegacyMigration(
 
   // 3. Post-import verification against authoritative backend state
   const backendStatus = await fetchLegacyMigrationStatus(migrationId)
+  const isReplay = result.idempotent_replay || Boolean(preStatus?.completed)
+  const baseWorkouts = isReplay ? 0 : (preStatus?.backend_workout_count ?? 0)
+  const baseMeals = isReplay ? 0 : (preStatus?.backend_meal_count ?? 0)
+  const baseEntries = isReplay ? 0 : (preStatus?.backend_meal_entry_count ?? 0)
+  const baseXpEvents = isReplay ? 0 : (preStatus?.backend_xp_event_count ?? 0)
+
   let verified = backendStatus.completed
   let mismatchReason: string | null = null
 
   if (!verified) {
     mismatchReason = 'Backend migration completion record was not found.'
-  } else if (backendStatus.backend_workout_count < result.imported_workouts) {
+  } else if (
+    backendStatus.backend_workout_count <
+    baseWorkouts + result.imported_workouts
+  ) {
     verified = false
-    mismatchReason = 'Verified backend workout count is lower than imported count.'
-  } else if (backendStatus.backend_meal_count < result.imported_meals) {
+    mismatchReason = 'Verified backend workout count is lower than expected.'
+  } else if (
+    backendStatus.backend_meal_count <
+    baseMeals + result.imported_meals
+  ) {
     verified = false
-    mismatchReason = 'Verified backend meal count is lower than imported count.'
-  } else if (backendStatus.backend_xp_event_count < result.imported_xp_events) {
+    mismatchReason = 'Verified backend meal count is lower than expected.'
+  } else if (
+    backendStatus.backend_meal_entry_count <
+    baseEntries + result.imported_meal_entries
+  ) {
     verified = false
-    mismatchReason = 'Verified backend XP ledger count is lower than imported count.'
+    mismatchReason =
+      'Verified backend meal entry count is lower than expected.'
+  } else if (
+    backendStatus.backend_xp_event_count <
+    baseXpEvents + result.imported_xp_events
+  ) {
+    verified = false
+    mismatchReason = 'Verified backend XP ledger count is lower than expected.'
+  } else if (result.imported_targets && !backendStatus.backend_has_targets) {
+    verified = false
+    mismatchReason = 'Imported nutrition targets were not persisted.'
+  } else if (
+    result.imported_active_workout &&
+    !backendStatus.backend_has_active_workout
+  ) {
+    verified = false
+    mismatchReason = 'Imported active workout was not persisted.'
   }
 
   if (verified && storage) {

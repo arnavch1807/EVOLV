@@ -281,18 +281,31 @@ describe('legacy migration parser, backup, and runner', () => {
       workout_id_map: {},
       meal_id_map: {},
     })
-    vi.spyOn(migrationApi, 'fetchLegacyMigrationStatus').mockResolvedValueOnce({
-      migration_id: 'mig-v1-test',
-      completed: true,
-      result: null,
-      backend_workout_count: 0, // mismatch!
-      backend_has_active_workout: false,
-      backend_meal_count: 0,
-      backend_meal_entry_count: 0,
-      backend_has_targets: false,
-      backend_xp_event_count: 0,
-      backend_total_xp: 0,
-    })
+    vi.spyOn(migrationApi, 'fetchLegacyMigrationStatus')
+      .mockResolvedValueOnce({
+        migration_id: 'mig-v1-test',
+        completed: false,
+        result: null,
+        backend_workout_count: 5, // pre-existing backend workouts
+        backend_has_active_workout: false,
+        backend_meal_count: 0,
+        backend_meal_entry_count: 0,
+        backend_has_targets: false,
+        backend_xp_event_count: 0,
+        backend_total_xp: 0,
+      })
+      .mockResolvedValueOnce({
+        migration_id: 'mig-v1-test',
+        completed: true,
+        result: null,
+        backend_workout_count: 5, // expected 5 + 1 = 6, so 5 is a mismatch!
+        backend_has_active_workout: false,
+        backend_meal_count: 0,
+        backend_meal_entry_count: 0,
+        backend_has_targets: false,
+        backend_xp_event_count: 0,
+        backend_total_xp: 0,
+      })
 
     const summary = await runSafeLegacyMigration(preview, storage, {
       triggerBackupDownload: false,
