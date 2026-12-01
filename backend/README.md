@@ -245,3 +245,96 @@ Invoke-RestMethod -Method Post -Uri "http://localhost:8000/api/v1/workouts/<work
 - `503`: Database unavailable (safe error message, transaction rolled back).
 
 **PostgreSQL Verification Status**: PostgreSQL is not installed or running in the current Windows development environment (`C:\Program Files\PostgreSQL` absent, `psql` unavailable, port `5432` closed). All automated backend tests currently verify behavior against SQLite (`StaticPool` + `PRAGMA foreign_keys=ON`) and Alembic offline PostgreSQL DDL (`--sql`). Live PostgreSQL execution should be run once PostgreSQL is installed locally.
+
+## Nutrition Management REST API
+
+The Nutrition Management API (`/api/v1/nutrition`) manages daily meals, food entries, server-calculated daily nutrition totals, and per-user daily calorie/macronutrient targets.
+
+All `/api/v1/nutrition` endpoints require the same explicit `X-Dev-User-Id: <user-uuid>` header in `development`/`test` environments (`501` in `production`).
+
+### Endpoints
+
+- **`POST /api/v1/nutrition/meals`** — Atomically create a meal (with optional initial `entries`) for `(user_id, meal_date, category)`. Returns `409 Conflict` if a meal already exists for that category and date.
+- **`GET /api/v1/nutrition/meals?meal_date=YYYY-MM-DD`** — Return all meals (in `Breakfast`, `Lunch`, `Dinner`, `Snacks` order) and server-computed `daily_totals` for the requested date (defaults to today if `meal_date` is omitted).
+- **`GET /api/v1/nutrition/meals/{meal_id}`** — Retrieve one owned meal and its entries (`404` if missing or unowned).
+- **`PATCH /api/v1/nutrition/meals/{meal_id}`** — Partially update `category`, `meal_date`, or `notes` (distinguishes omitted fields from explicit `null`).
+- **`DELETE /api/v1/nutrition/meals/{meal_id}`** — Delete an owned meal and cascade-delete its entries (`204 No Content`).
+- **`POST /api/v1/nutrition/meals/{meal_id}/entries`** — Add a food entry (`201 Created`).
+- **`PATCH /api/v1/nutrition/meals/{meal_id}/entries/{entry_id}`** — Partially update an owned food entry (`200 OK`).
+- **`DELETE /api/v1/nutrition/meals/{meal_id}/entries/{entry_id}`** — Delete an owned food entry (`204 No Content`).
+- **`GET /api/v1/nutrition/targets`** — Return the user's daily nutrition targets (`has_targets: false` with `null` fields when unconfigured).
+- **`PUT /api/v1/nutrition/targets`** — Create or update the user's single `nutrition_targets` row (`200 OK`).
+
+### Example Windows PowerShell Request & Response
+
+```powershell
+$headers = @{ "X-Dev-User-Id" = "<your-user-uuid>" }
+
+# Log Breakfast with one food entry
+Invoke-RestMethod -Method Post -Uri "http://localhost:8000/api/v1/nutrition/meals" `
+  -Headers $headers -ContentType "application/json" `
+  -Body '{
+    "category": "Breakfast",
+    "meal_date": "2026-12-01",
+    "entries": [
+      {
+        "food_name": "Rolled Oats",
+        "quantity": 80.0,
+        "quantity_unit": "g",
+        "calories": 304.0,
+        "protein": 10.4,
+        "carbohydrates": 54.0,
+        "fats": 5.2
+      }
+    ]
+  }'
+```
+
+```json
+{
+  "meal_date": "2026-12-01",
+  "meals": [
+    {
+      "id": "<meal-uuid>",
+      "category": "Breakfast",
+      "meal_date": "2026-12-01",
+      "logged_at": "2026-12-01T10:15:00Z",
+      "notes": null,
+      "entries": [
+        {
+          "id": "<entry-uuid>",
+          "meal_id": "<meal-uuid>",
+          "food_name": "Rolled Oats",
+          "quantity": "80.00",
+          "quantity_unit": "g",
+          "calories": "304.00",
+          "protein": "10.40",
+          "carbohydrates": "54.00",
+          "fats": "5.20",
+          "notes": null
+        }
+      ],
+      "totals": {
+        "calories": "304.0",
+        "protein": "10.4",
+        "carbohydrates": "54.0",
+        "fats": "5.2"
+      }
+    }
+  ],
+  "daily_totals": {
+    "calories": "304.0",
+    "protein": "10.4",
+    "carbohydrates": "54.0",
+    "fats": "5.2"
+  }
+}
+```
+
+### Error Responses
+
+- `401` / `400`: Missing, unknown, or invalid `X-Dev-User-Id` header.
+- `404`: Missing or unowned meal or food entry.
+- `409`: Duplicate `(user_id, meal_date, category)` meal conflict.
+- `422`: Validation failure (invalid category/unit/date, negative numbers, or >2 decimal places).
+- `503`: Database unavailable (transaction rolled back cleanly).

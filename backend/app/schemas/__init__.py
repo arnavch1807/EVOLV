@@ -1,4 +1,18 @@
 from app.schemas.exercise import ExerciseListResponse, ExerciseResponse, MuscleGroup
+from app.schemas.nutrition import (
+    DailyMealsResponse,
+    FoodUnit,
+    MacroTotalsResponse,
+    MealCategory,
+    MealCreateRequest,
+    MealEntryCreateRequest,
+    MealEntryResponse,
+    MealEntryUpdateRequest,
+    MealResponse,
+    MealUpdateRequest,
+    NutritionTargetResponse,
+    NutritionTargetUpsertRequest,
+)
 from app.schemas.workout import (
     ActiveWorkoutResponse,
     WorkoutCreateRequest,
@@ -15,9 +29,21 @@ from app.schemas.workout import (
 
 __all__ = [
     "ActiveWorkoutResponse",
+    "DailyMealsResponse",
     "ExerciseListResponse",
     "ExerciseResponse",
+    "FoodUnit",
+    "MacroTotalsResponse",
+    "MealCategory",
+    "MealCreateRequest",
+    "MealEntryCreateRequest",
+    "MealEntryResponse",
+    "MealEntryUpdateRequest",
+    "MealResponse",
+    "MealUpdateRequest",
     "MuscleGroup",
+    "NutritionTargetResponse",
+    "NutritionTargetUpsertRequest",
     "WorkoutCreateRequest",
     "WorkoutExerciseCreateRequest",
     "WorkoutExerciseResponse",
