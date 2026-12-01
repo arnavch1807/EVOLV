@@ -12,9 +12,12 @@ from app.models.nutrition import Meal, MealEntry
 from app.models.workout import WorkoutExercise, WorkoutSession, WorkoutSet
 from app.schemas.progress import (
     AggregationInterval,
+    ExerciseSessionPointResponse,
     NutritionProgressPoint,
     NutritionProgressResponse,
     ProgressOverviewResponse,
+    StrengthProgressResponse,
+    TrackedExerciseOptionResponse,
     WorkoutProgressBucket,
     WorkoutProgressResponse,
 )
@@ -425,4 +428,154 @@ def get_progress_overview(
         nutrition_logged_days=nutrition_progress.logged_days,
         avg_daily_calories=nutrition_progress.avg_calories,
         avg_daily_protein=nutrition_progress.avg_protein,
+    )
+
+
+def get_strength_progress(
+    db: Session,
+    user_id: uuid.UUID,
+    *,
+    start_date: date,
+    end_date: date,
+    exercise_id: str | None,
+    tz: ZoneInfo,
+    tz_name: str,
+) -> StrengthProgressResponse:
+    """Compute tracked exercises and per-session strength progression from completed workouts."""
+    start_utc, end_exclusive_utc = local_date_range_to_utc_bounds(
+        start_date, end_date, tz
+    )
+
+    rows = db.execute(
+        select(
+            WorkoutSession.id.label("workout_id"),
+            WorkoutSession.title.label("workout_title"),
+            WorkoutSession.completed_at.label("completed_at"),
+            WorkoutExercise.exercise_id.label("exercise_id"),
+            WorkoutExercise.exercise_name_snapshot.label("exercise_name"),
+            WorkoutExercise.muscle_group_snapshot.label("muscle_group"),
+            WorkoutExercise.is_bodyweight_snapshot.label("is_bodyweight"),
+            WorkoutSet.repetitions.label("repetitions"),
+            WorkoutSet.weight.label("weight"),
+            WorkoutSet.is_completed.label("is_completed"),
+        )
+        .join(WorkoutExercise, WorkoutExercise.workout_session_id == WorkoutSession.id)
+        .outerjoin(WorkoutSet, WorkoutSet.workout_exercise_id == WorkoutExercise.id)
+        .where(
+            WorkoutSession.user_id == user_id,
+            WorkoutSession.status == "completed",
+            WorkoutSession.completed_at >= start_utc,
+            WorkoutSession.completed_at < end_exclusive_utc,
+            WorkoutExercise.exercise_id.is_not(None),
+        )
+        .order_by(WorkoutSession.completed_at.asc(), WorkoutSession.id.asc())
+    ).all()
+
+    exercise_meta: dict[str, dict[str, object]] = {}
+    session_points_by_exercise: dict[str, dict[uuid.UUID, dict[str, object]]] = {}
+
+    for row in rows:
+        ex_id = row.exercise_id
+        if ex_id is None or row.completed_at is None:
+            continue
+
+        meta = exercise_meta.setdefault(
+            ex_id,
+            {
+                "exercise_id": ex_id,
+                "name": row.exercise_name,
+                "muscle_group": row.muscle_group,
+                "is_bodyweight": bool(row.is_bodyweight),
+                "sessions": set(),
+            },
+        )
+        sessions_set = meta["sessions"]
+        assert isinstance(sessions_set, set)
+        sessions_set.add(row.workout_id)
+
+        ex_sessions = session_points_by_exercise.setdefault(ex_id, {})
+        point = ex_sessions.setdefault(
+            row.workout_id,
+            {
+                "workout_id": str(row.workout_id),
+                "date": _ensure_utc(row.completed_at).astimezone(tz).date(),
+                "workout_title": row.workout_title,
+                "completed_sets": 0,
+                "max_weight_kg": Decimal("0"),
+                "max_reps": 0,
+                "total_reps": 0,
+                "session_volume_kg": Decimal("0"),
+            },
+        )
+
+        if row.is_completed:
+            reps = max(0, int(row.repetitions or 0))
+            weight = (
+                Decimal(str(row.weight))
+                if row.weight is not None and row.weight >= 0
+                else Decimal("0")
+            )
+            point["completed_sets"] = int(point["completed_sets"]) + 1
+            point["total_reps"] = int(point["total_reps"]) + reps
+            point["max_reps"] = max(int(point["max_reps"]), reps)
+            point["max_weight_kg"] = max(Decimal(point["max_weight_kg"]), weight)
+            point["session_volume_kg"] = Decimal(point["session_volume_kg"]) + (
+                Decimal(reps) * weight
+            )
+
+    tracked_options = sorted(
+        [
+            TrackedExerciseOptionResponse(
+                exercise_id=str(meta["exercise_id"]),
+                name=str(meta["name"]),
+                muscle_group=meta["muscle_group"],  # type: ignore[arg-type]
+                is_bodyweight=bool(meta["is_bodyweight"]),
+                session_count=len(meta["sessions"]),  # type: ignore[arg-type]
+            )
+            for meta in exercise_meta.values()
+        ],
+        key=lambda item: (-item.session_count, item.name.lower()),
+    )
+
+    selected_id: str | None = None
+    if exercise_id and any(opt.exercise_id == exercise_id for opt in tracked_options):
+        selected_id = exercise_id
+    elif tracked_options:
+        selected_id = tracked_options[0].exercise_id
+
+    points: list[ExerciseSessionPointResponse] = []
+    peak_weight = Decimal("0")
+    peak_reps = 0
+
+    if selected_id is not None:
+        raw_points = list(session_points_by_exercise.get(selected_id, {}).values())
+        for raw in raw_points:
+            if int(raw["completed_sets"]) == 0:
+                continue
+            max_w = _round_decimal(Decimal(raw["max_weight_kg"]))
+            max_r = int(raw["max_reps"])
+            peak_weight = max(peak_weight, max_w)
+            peak_reps = max(peak_reps, max_r)
+            points.append(
+                ExerciseSessionPointResponse(
+                    workout_id=str(raw["workout_id"]),
+                    date=raw["date"],  # type: ignore[arg-type]
+                    workout_title=str(raw["workout_title"]),
+                    completed_sets=int(raw["completed_sets"]),
+                    max_weight_kg=max_w,
+                    max_reps=max_r,
+                    total_reps=int(raw["total_reps"]),
+                    session_volume_kg=_round_decimal(Decimal(raw["session_volume_kg"])),
+                )
+            )
+
+    return StrengthProgressResponse(
+        start_date=start_date,
+        end_date=end_date,
+        timezone=tz_name,
+        exercises=tracked_options,
+        selected_exercise_id=selected_id,
+        points=points,
+        peak_weight_kg=peak_weight,
+        peak_reps=peak_reps,
     )

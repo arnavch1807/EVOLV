@@ -1,0 +1,50 @@
+.evolv-api-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.875rem 1.125rem;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(20, 22, 26, 0.92);
+  margin-bottom: 1rem;
+}
+
+.evolv-api-banner--error {
+  border-color: rgba(248, 113, 113, 0.35);
+  background: rgba(38, 18, 22, 0.9);
+}
+
+.evolv-api-banner--info {
+  border-color: rgba(183, 243, 107, 0.28);
+}
+
+.evolv-api-banner__message {
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.4;
+  color: rgba(255, 255, 255, 0.9);
+}
+
+.evolv-api-banner__actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.evolv-api-banner__btn {
+  padding: 0.45rem 0.85rem;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: transparent;
+  color: rgba(255, 255, 255, 0.88);
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.evolv-api-banner__btn--primary {
+  border-color: rgba(183, 243, 107, 0.5);
+  color: #b7f36b;
+}

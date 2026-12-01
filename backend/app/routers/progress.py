@@ -15,6 +15,7 @@ from app.schemas.progress import (
     AggregationInterval,
     NutritionProgressResponse,
     ProgressOverviewResponse,
+    StrengthProgressResponse,
     WorkoutProgressResponse,
 )
 from app.services import progress_service
@@ -133,6 +134,38 @@ def get_progress_overview(
             current_user.id,
             start_date=resolved_start,
             end_date=resolved_end,
+            tz=zone,
+            tz_name=tz,
+        )
+
+    return _execute_progress(db, _run)
+
+
+@router.get(
+    "/strength",
+    response_model=StrengthProgressResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Get per-exercise strength progression analytics",
+)
+def get_strength_progress(
+    start_date: date | None = Query(default=None),
+    end_date: date | None = Query(default=None),
+    exercise_id: str | None = Query(default=None, max_length=64),
+    tz: str = Query(default="UTC", max_length=64),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> StrengthProgressResponse:
+    def _run() -> StrengthProgressResponse:
+        zone = progress_service.parse_timezone(tz)
+        resolved_start, resolved_end = progress_service.resolve_date_range(
+            start_date, end_date, tz=zone
+        )
+        return progress_service.get_strength_progress(
+            db,
+            current_user.id,
+            start_date=resolved_start,
+            end_date=resolved_end,
+            exercise_id=exercise_id,
             tz=zone,
             tz_name=tz,
         )

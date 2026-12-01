@@ -273,6 +273,19 @@ def test_workout_progress_volume_bodyweight_incomplete_sets_and_tz_boundaries(
     assert weekly["series"][0]["workouts_count"] == 2
     assert weekly["series"][0]["total_volume_kg"] == "1300.0"
 
+    # Per-exercise strength progression
+    strength = client.get(
+        "/api/v1/progress/strength?start_date=2026-11-30&end_date=2026-12-01&exercise_id=chest-barbell-bench&tz=UTC",
+        headers=headers_a,
+    ).json()
+    assert strength["selected_exercise_id"] == "chest-barbell-bench"
+    assert len(strength["exercises"]) == 2
+    assert strength["peak_weight_kg"] == "100.0"
+    assert strength["peak_reps"] == 10
+    assert len(strength["points"]) == 2
+    assert strength["points"][0]["session_volume_kg"] == "800.0"
+    assert strength["points"][1]["session_volume_kg"] == "500.0"
+
 
 def test_nutrition_progress_and_overview_with_targets_and_isolation(
     client: TestClient,
