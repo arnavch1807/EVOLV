@@ -1,6 +1,6 @@
 """Enforce at most one active workout session per user.
 
-Revision ID: 0003_unique_active_workout_per_user
+Revision ID: 0003_unique_active_workout
 Revises: 0002_legacy_migration_records
 Create Date: 2026-12-01 17:15:00.000000
 """
@@ -12,7 +12,7 @@ from collections.abc import Sequence
 import sqlalchemy as sa
 from alembic import op
 
-revision: str = "0003_unique_active_workout_per_user"
+revision: str = "0003_unique_active_workout"
 down_revision: str | Sequence[str] | None = "0002_legacy_migration_records"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
