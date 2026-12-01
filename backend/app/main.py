@@ -1,0 +1,43 @@
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+
+from app.config import Settings, get_settings
+from app.database import engine
+from app.routers import health
+
+API_V1_PREFIX = "/api/v1"
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+    """Manage application startup and clean database engine disposal on shutdown."""
+    yield
+    engine.dispose()
+
+
+def create_app(settings_override: Settings | None = None) -> FastAPI:
+    """Create and configure the EVOLV FastAPI application."""
+    settings = settings_override or get_settings()
+
+    application = FastAPI(
+        title=settings.APP_NAME,
+        version=settings.APP_VERSION,
+        lifespan=lifespan,
+    )
+
+    application.add_middleware(
+        CORSMiddleware,
+        allow_origins=settings.cors_origins_list,
+        allow_credentials=False,
+        allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+        allow_headers=["*"],
+    )
+
+    application.include_router(health.router, prefix=API_V1_PREFIX)
+    return application
+
+
+app = create_app()
