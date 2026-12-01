@@ -6,7 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import Settings, get_settings
 from app.database import engine
-from app.routers import exercises, health, nutrition, workouts
+from app.routers import exercises, health, nutrition, workouts, xp
 
 API_V1_PREFIX = "/api/v1"
 
@@ -40,6 +40,7 @@ def create_app(settings_override: Settings | None = None) -> FastAPI:
     application.include_router(exercises.router, prefix=API_V1_PREFIX)
     application.include_router(workouts.router, prefix=API_V1_PREFIX)
     application.include_router(nutrition.router, prefix=API_V1_PREFIX)
+    application.include_router(xp.router, prefix=API_V1_PREFIX)
     return application
 
 

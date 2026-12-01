@@ -15,6 +15,8 @@ from app.schemas.workout import (
     WorkoutSessionSummaryResponse,
     WorkoutSetResponse,
 )
+from app.schemas.xp import XPAwardResult
+from app.services.xp_service import award_workout_xp_in_tx
 
 
 class WorkoutNotFoundError(LookupError):
@@ -122,7 +124,11 @@ def to_workout_summary(workout: WorkoutSession) -> WorkoutSessionSummaryResponse
     )
 
 
-def to_workout_detail(workout: WorkoutSession) -> WorkoutSessionDetailResponse:
+def to_workout_detail(
+    workout: WorkoutSession,
+    *,
+    xp_award: XPAwardResult | None = None,
+) -> WorkoutSessionDetailResponse:
     """Convert an ORM WorkoutSession into a detailed response with ordered children."""
     summary = to_workout_summary(workout)
     exercises = [
@@ -140,9 +146,13 @@ def to_workout_detail(workout: WorkoutSession) -> WorkoutSessionDetailResponse:
         )
         for ex in sorted(workout.exercises, key=lambda item: item.position)
     ]
+    award = xp_award or XPAwardResult()
     return WorkoutSessionDetailResponse(
         **summary.model_dump(),
         exercises=exercises,
+        xp_awarded=award.xp_awarded,
+        xp_amount=award.xp_amount,
+        xp_event_key=award.xp_event_key,
     )
 
 
@@ -337,8 +347,8 @@ def complete_workout(
     db: Session,
     user_id: uuid.UUID,
     workout_id: uuid.UUID,
-) -> WorkoutSession:
-    """Validate completion rules, calculate duration, and transition workout to completed."""
+) -> tuple[WorkoutSession, XPAwardResult]:
+    """Validate completion rules, award XP, and commit workout completion atomically."""
     workout = _get_owned_workout(db, user_id, workout_id, with_children=True)
     _require_active(workout)
 
@@ -370,8 +380,11 @@ def complete_workout(
     workout.status = "completed"
     workout.completed_at = completed_at
     workout.duration_seconds = duration_seconds
+    db.flush()
+
+    xp_award = award_workout_xp_in_tx(db, user_id=user_id, workout=workout)
     db.commit()
-    return _get_owned_workout(db, user_id, workout.id, with_children=True)
+    return _get_owned_workout(db, user_id, workout.id, with_children=True), xp_award
 
 
 def cancel_workout(

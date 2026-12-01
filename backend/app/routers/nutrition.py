@@ -67,7 +67,7 @@ def create_meal(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> MealResponse:
-    meal = _execute_service(
+    meal, xp_award = _execute_service(
         db,
         lambda: nutrition_service.create_meal(
             db,
@@ -78,7 +78,7 @@ def create_meal(
             entries=payload.entries,
         ),
     )
-    return nutrition_service.to_meal_response(meal)
+    return nutrition_service.to_meal_response(meal, xp_award=xp_award)
 
 
 @router.get(
@@ -185,7 +185,7 @@ def add_meal_entry(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> MealEntryResponse:
-    entry = _execute_service(
+    entry, xp_award = _execute_service(
         db,
         lambda: nutrition_service.add_meal_entry(
             db,
@@ -201,7 +201,14 @@ def add_meal_entry(
             notes=payload.notes,
         ),
     )
-    return MealEntryResponse.model_validate(entry)
+    base_entry = MealEntryResponse.model_validate(entry)
+    return base_entry.model_copy(
+        update={
+            "xp_awarded": xp_award.xp_awarded,
+            "xp_amount": xp_award.xp_amount,
+            "xp_event_key": xp_award.xp_event_key,
+        }
+    )
 
 
 @router.patch(

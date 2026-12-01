@@ -120,6 +120,9 @@ class MealEntryResponse(BaseModel):
     carbohydrates: Decimal
     fats: Decimal
     notes: str | None
+    xp_awarded: bool = False
+    xp_amount: int = 0
+    xp_event_key: str | None = None
 
 
 class MealCreateRequest(BaseModel):
@@ -172,6 +175,9 @@ class MealResponse(BaseModel):
     notes: str | None
     entries: list[MealEntryResponse]
     totals: MacroTotalsResponse
+    xp_awarded: bool = False
+    xp_amount: int = 0
+    xp_event_key: str | None = None
 
 
 class DailyMealsResponse(BaseModel):

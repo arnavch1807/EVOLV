@@ -136,6 +136,9 @@ class WorkoutSessionDetailResponse(WorkoutSessionSummaryResponse):
     """Full workout session representation including ordered exercises and sets."""
 
     exercises: list[WorkoutExerciseResponse]
+    xp_awarded: bool = False
+    xp_amount: int = 0
+    xp_event_key: str | None = None
 
 
 class ActiveWorkoutResponse(BaseModel):

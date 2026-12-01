@@ -314,11 +314,11 @@ def complete_workout(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> WorkoutSessionDetailResponse:
-    workout = _execute_service(
+    workout, xp_award = _execute_service(
         db,
         lambda: workout_service.complete_workout(db, current_user.id, workout_id),
     )
-    return workout_service.to_workout_detail(workout)
+    return workout_service.to_workout_detail(workout, xp_award=xp_award)
 
 
 @router.post(

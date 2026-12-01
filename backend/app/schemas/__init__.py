@@ -26,6 +26,14 @@ from app.schemas.workout import (
     WorkoutSetUpdateRequest,
     WorkoutStatus,
 )
+from app.schemas.xp import (
+    XPAwardResult,
+    XPEventType,
+    XPLedgerEventResponse,
+    XPLedgerListResponse,
+    XPSourceType,
+    XPSummaryResponse,
+)
 
 __all__ = [
     "ActiveWorkoutResponse",
@@ -54,4 +62,10 @@ __all__ = [
     "WorkoutSetResponse",
     "WorkoutSetUpdateRequest",
     "WorkoutStatus",
+    "XPAwardResult",
+    "XPEventType",
+    "XPLedgerEventResponse",
+    "XPLedgerListResponse",
+    "XPSourceType",
+    "XPSummaryResponse",
 ]

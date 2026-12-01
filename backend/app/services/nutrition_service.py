@@ -18,6 +18,8 @@ from app.schemas.nutrition import (
     MealResponse,
     NutritionTargetResponse,
 )
+from app.schemas.xp import XPAwardResult
+from app.services.xp_service import award_meal_xp_in_tx
 
 _MACRO_QUANTIZE = Decimal("0.1")
 _CATEGORY_ORDER: dict[str, int] = {
@@ -68,12 +70,17 @@ def calculate_daily_totals_from_meals(meals: Iterable[Meal]) -> MacroTotalsRespo
     return calculate_entries_totals(all_entries)
 
 
-def to_meal_response(meal: Meal) -> MealResponse:
+def to_meal_response(
+    meal: Meal,
+    *,
+    xp_award: XPAwardResult | None = None,
+) -> MealResponse:
     """Convert an ORM Meal and its entries into a MealResponse with computed totals."""
     ordered_entries = sorted(
         meal.entries,
         key=lambda item: (item.created_at, item.id),
     )
+    award = xp_award or XPAwardResult()
     return MealResponse(
         id=meal.id,
         category=meal.category,  # type: ignore[arg-type]
@@ -82,6 +89,9 @@ def to_meal_response(meal: Meal) -> MealResponse:
         notes=meal.notes,
         entries=[MealEntryResponse.model_validate(entry) for entry in ordered_entries],
         totals=calculate_entries_totals(ordered_entries),
+        xp_awarded=award.xp_awarded,
+        xp_amount=award.xp_amount,
+        xp_event_key=award.xp_event_key,
     )
 
 
@@ -147,8 +157,8 @@ def create_meal(
     meal_date: date,
     notes: str | None,
     entries: list[MealEntryCreateRequest],
-) -> Meal:
-    """Atomically create a meal and any initial food entries."""
+) -> tuple[Meal, XPAwardResult]:
+    """Atomically create a meal, any initial food entries, and qualifying XP reward."""
     existing_id = db.scalar(
         select(Meal.id).where(
             Meal.user_id == user_id,
@@ -184,6 +194,20 @@ def create_meal(
 
     db.add(meal)
     try:
+        with db.begin_nested():
+            db.flush()
+    except IntegrityError as exc:
+        db.rollback()
+        raise NutritionConflictError(
+            f"A '{category}' meal already exists for {meal_date.isoformat()}."
+        ) from exc
+
+    xp_award = (
+        award_meal_xp_in_tx(db, user_id=user_id, meal=meal)
+        if len(entries) > 0
+        else XPAwardResult()
+    )
+    try:
         db.commit()
     except IntegrityError as exc:
         db.rollback()
@@ -191,7 +215,7 @@ def create_meal(
             f"A '{category}' meal already exists for {meal_date.isoformat()}."
         ) from exc
 
-    return _get_owned_meal(db, user_id, meal.id, with_entries=True)
+    return _get_owned_meal(db, user_id, meal.id, with_entries=True), xp_award
 
 
 def list_meals_for_date(
@@ -275,9 +299,11 @@ def add_meal_entry(
     carbohydrates: Decimal,
     fats: Decimal,
     notes: str | None,
-) -> MealEntry:
-    """Append a new food entry to an owned meal."""
-    meal = _get_owned_meal(db, user_id, meal_id, with_entries=False)
+) -> tuple[MealEntry, XPAwardResult]:
+    """Append a new food entry to an owned meal and award XP if it was previously empty."""
+    meal = _get_owned_meal(db, user_id, meal_id, with_entries=True)
+    was_empty = len(meal.entries) == 0
+
     entry = MealEntry(
         meal_id=meal.id,
         food_name=food_name,
@@ -290,9 +316,16 @@ def add_meal_entry(
         notes=notes,
     )
     db.add(entry)
+    db.flush()
+
+    xp_award = (
+        award_meal_xp_in_tx(db, user_id=user_id, meal=meal)
+        if was_empty
+        else XPAwardResult()
+    )
     db.commit()
     db.refresh(entry)
-    return entry
+    return entry, xp_award
 
 
 def update_meal_entry(

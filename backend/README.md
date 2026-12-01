@@ -338,3 +338,19 @@ Invoke-RestMethod -Method Post -Uri "http://localhost:8000/api/v1/nutrition/meal
 - `409`: Duplicate `(user_id, meal_date, category)` meal conflict.
 - `422`: Validation failure (invalid category/unit/date, negative numbers, or >2 decimal places).
 - `503`: Database unavailable (transaction rolled back cleanly).
+
+## XP Engine & Progression Ledger API
+
+The XP Engine (`/api/v1/xp`) maintains an immutable, append-only `xp_ledger` as the single authoritative source of truth for earned XP and user level progression.
+
+### Reward Rules & Idempotency
+
+- **Workout completion**: `+10 XP` when a workout transitions from `active` to `completed` (`event_key`: `workout:<workout_id>`). Committed atomically with the workout completion.
+- **Meal logging**: `+2 XP` when a meal in a category (`Breakfast`, `Lunch`, `Dinner`, `Snacks`) first becomes non-empty on a given `meal_date`, capped at `8 XP` per day (`event_key`: `meal:<YYYY-MM-DD>:<category>`). Deleting and recreating a meal does not re-award XP.
+- **Uniqueness & immutability**: Protected by `UNIQUE(user_id, event_key)` (`uq_xp_ledger_user_event_key`) using SQLAlchemy SAVEPOINTs (`begin_nested()`). Deleting workouts or meals never revokes earned XP.
+- **Level progression**: Unbounded formula `required_xp(L) = 100 * (L - 1) + 25 * (L - 1) * (L - 2) / 2` (Level 1 = `0`, Level 2 = `100`, Level 3 = `225`, Level 4 = `375`, Level 5 = `550`, Level 6 = `750`, ...).
+
+### Endpoints (Read-Only)
+
+- **`GET /api/v1/xp/summary`** — Return `total_xp`, `current_level`, `current_level_xp`, `next_level_xp`, `xp_into_current_level`, `xp_remaining`, and `progress_percentage`.
+- **`GET /api/v1/xp/ledger?limit=20&offset=0`** — Return paginated `xp_ledger` events ordered newest-first with deterministic UUID tie-breaking (`limit` `1..100`, `offset` `>= 0`).
