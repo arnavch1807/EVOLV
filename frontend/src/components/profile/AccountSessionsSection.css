@@ -1,0 +1,138 @@
+.evolv-account {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding: 1.25rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+}
+
+.evolv-account__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.evolv-account__title {
+  margin: 0.25rem 0 0;
+  font-size: 1.15rem;
+  color: var(--text-h);
+}
+
+.evolv-account__meta {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  font-size: 0.875rem;
+  color: var(--text-muted);
+}
+
+.evolv-account__badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+  background: var(--surface-elevated);
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.evolv-account__badge--current {
+  border-color: var(--accent-border);
+  background: var(--accent-bg);
+  color: var(--accent);
+}
+
+.evolv-account__actions {
+  display: flex;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}
+
+.evolv-account__btn {
+  min-height: 40px;
+  padding: 0.45rem 0.9rem;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-strong);
+  background: var(--surface-elevated);
+  color: var(--text-h);
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.evolv-account__btn--danger {
+  border-color: rgba(229, 169, 60, 0.5);
+  color: var(--amber);
+}
+
+.evolv-account__btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.evolv-account__confirm {
+  padding: 0.85rem;
+  border-radius: var(--radius-md);
+  border: 1px solid rgba(229, 169, 60, 0.45);
+  background: rgba(229, 169, 60, 0.08);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  font-size: 0.85rem;
+}
+
+.evolv-account__sessions {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--border);
+}
+
+.evolv-account__session-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.75rem 0;
+  border-bottom: 1px solid var(--border);
+  flex-wrap: wrap;
+}
+
+.evolv-account__session-info {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.evolv-account__session-agent {
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--text-h);
+  word-break: break-word;
+}
+
+.evolv-account__session-dates {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
+.evolv-account__msg {
+  font-size: 0.85rem;
+  color: var(--accent);
+}
+
+.evolv-account__err {
+  font-size: 0.85rem;
+  color: var(--amber);
+}

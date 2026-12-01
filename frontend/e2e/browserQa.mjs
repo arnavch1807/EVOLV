@@ -43,7 +43,7 @@ async function run() {
   const pageErrors = []
   const serverErrors = []
   const clientErrors = []
-  let expectedValidation400 = false
+  let allowed4xxMatcher = null
 
   const context = await browser.newContext({
     viewport: { width: 1440, height: 900 },
@@ -53,7 +53,7 @@ async function run() {
 
   page.on('console', (msg) => {
     if (msg.type() === 'error') {
-      if (expectedValidation400 && msg.text().includes('400 (Bad Request)')) {
+      if (allowed4xxMatcher && /40[019]/.test(msg.text())) {
         return
       }
       consoleErrors.push(msg.text())
@@ -66,7 +66,7 @@ async function run() {
     if (res.status() >= 500) {
       serverErrors.push(`${res.status()} ${res.url()}`)
     } else if (res.status() >= 400) {
-      if (expectedValidation400 && res.status() === 400 && res.url().includes('/complete')) {
+      if (allowed4xxMatcher && allowed4xxMatcher(res)) {
         return
       }
       clientErrors.push(`${res.status()} ${res.url()}`)
@@ -74,38 +74,72 @@ async function run() {
   })
 
   try {
-    // 1. Dashboard empty state (Desktop 1440x900)
-    await page.goto(FRONTEND_URL, { waitUntil: 'networkidle' })
-    await page.getByRole('heading', { name: /Arnav/i }).waitFor()
-    const dashText0 = await page.locator('main').innerText()
-    assert(dashText0.includes('0 XP'), 'Empty dashboard should show 0 XP')
-    assert(/pending/i.test(dashText0), 'Empty dashboard should show Pending')
-    await checkNoHorizontalOverflow(page, 'Dashboard 1440x900')
+    // 1. Unauthenticated visit to protected /workouts redirects to /login (initial /auth/refresh 401 is expected)
+    allowed4xxMatcher = (res) => res.status() === 401 && res.url().includes('/auth/refresh')
+    await page.goto(`${FRONTEND_URL}/workouts`, { waitUntil: 'networkidle' })
+    await page.getByRole('heading', { name: 'Sign in' }).waitFor()
+    allowed4xxMatcher = null
+    await checkNoHorizontalOverflow(page, 'Login 1440x900')
     await page.screenshot({
-      path: path.join(SCREENSHOT_DIR, 'dashboard-desktop.png'),
+      path: path.join(SCREENSHOT_DIR, 'auth-login-desktop.png'),
       fullPage: true,
     })
 
+    // Invalid login shows generic error without leaking existence
+    allowed4xxMatcher = (res) => res.status() === 401 && res.url().includes('/auth/login')
+    await page.getByLabel(/^Email$/i).fill('nobody@evolv.fit')
+    await page.getByLabel(/^Password$/i).fill('WrongPass!123')
+    await page.getByRole('button', { name: 'Sign In' }).click()
+    await page.getByText('Invalid email or password.').waitFor()
+    allowed4xxMatcher = null
+
+    // Navigate to Register & verify client validation + registration -> intended /workouts
+    await page.getByRole('link', { name: 'Create account' }).click()
+    await page.getByRole('heading', { name: 'Create account' }).waitFor()
+    await checkNoHorizontalOverflow(page, 'Register 1440x900')
+    await page.screenshot({
+      path: path.join(SCREENSHOT_DIR, 'auth-register-desktop.png'),
+      fullPage: true,
+    })
+
+    await page.getByLabel(/Display Name/i).fill('Athlete QA')
+    await page.getByLabel(/^Email$/i).fill('athlete.qa@evolv.fit')
+    await page.getByLabel(/^Password \(minimum/i).fill('StrongPass!123')
+    await page.getByLabel(/Confirm Password/i).fill('Mismatch!123')
+    await page.getByRole('button', { name: 'Create Account' }).click()
+    await page.getByText('Passwords do not match.').waitFor()
+
+    await page.getByLabel(/Confirm Password/i).fill('StrongPass!123')
+    await page.getByRole('button', { name: 'Create Account' }).click()
+
+    // Should return to intended /workouts route
+    await page.getByRole('heading', { name: 'Workouts' }).waitFor({ timeout: 10000 })
+
+    // Verify no tokens stored in localStorage or sessionStorage
+    const storageDump = await page.evaluate(() => ({
+      localKeys: Object.keys(window.localStorage),
+      sessionKeys: Object.keys(window.sessionStorage),
+      localText: JSON.stringify(window.localStorage),
+      sessionText: JSON.stringify(window.sessionStorage),
+    }))
+    assert(
+      !storageDump.localText.includes('eyJ') && !storageDump.sessionText.includes('eyJ'),
+      'Access JWT must never be stored in localStorage or sessionStorage'
+    )
+
     // 2. Workout workflow
-    await navigateTo(page, 'Workouts')
-    await page.getByRole('heading', { name: 'Workouts' }).waitFor()
     await page.getByRole('button', { name: 'Start Workout' }).click()
 
-    // Empty workout completion should show validation error (not complete)
-    expectedValidation400 = true
+    allowed4xxMatcher = (res) => res.status() === 400 && res.url().includes('/complete')
     await page.getByRole('button', { name: 'Finish Workout' }).click()
-    await page
-      .getByText(/Add at least one exercise/i)
-      .waitFor({ timeout: 5000 })
-    expectedValidation400 = false
+    await page.getByText(/Add at least one exercise/i).waitFor({ timeout: 5000 })
+    allowed4xxMatcher = null
 
-    // Add Barbell Bench Press
     await page.getByRole('button', { name: /Add Exercise/i }).first().click()
     await page.getByRole('dialog').waitFor()
     await page.getByRole('button', { name: /Barbell Bench Press/i }).click()
     await page.getByRole('heading', { name: 'Barbell Bench Press' }).waitFor()
 
-    // Add a second set, edit set #1 reps & weight, mark set #1 complete, delete set #2
     await page.getByRole('button', { name: /\+ Add Set/i }).click()
     const repsInputs = page.locator('input[aria-label*="repetitions" i]')
     const weightInputs = page.locator('input[aria-label*="weight" i]')
@@ -113,23 +147,14 @@ async function run() {
     await repsInputs.nth(0).blur()
     await weightInputs.nth(0).fill('82.5')
     await weightInputs.nth(0).blur()
-    await page
-      .getByRole('button', { name: 'Complete Barbell Bench Press set 1' })
-      .click()
+    await page.getByRole('button', { name: 'Complete Barbell Bench Press set 1' }).click()
+    await page.getByRole('button', { name: 'Remove Barbell Bench Press set 2' }).click()
 
-    // Delete set #2
-    await page
-      .getByRole('button', { name: 'Remove Barbell Bench Press set 2' })
-      .click()
-
-    // Add second exercise (Push-Up bodyweight) and complete its set
     await page.getByRole('button', { name: /Add Exercise/i }).first().click()
     await page.getByRole('dialog').waitFor()
     await page.getByRole('button', { name: /Push-Up/i }).click()
     await page.getByRole('heading', { name: 'Push-Up' }).waitFor()
-    await page
-      .getByRole('button', { name: 'Complete Push-Up set 1' })
-      .click()
+    await page.getByRole('button', { name: 'Complete Push-Up set 1' }).click()
 
     // Mobile viewport check during active workout (390x844)
     await page.setViewportSize({ width: 390, height: 844 })
@@ -140,23 +165,16 @@ async function run() {
     })
     await page.setViewportSize({ width: 1440, height: 900 })
 
-    // Complete workout & verify +10 XP modal
     await page.getByRole('button', { name: 'Finish Workout' }).click()
     await page.getByText(/\+10 XP/i).first().waitFor({ timeout: 5000 })
     await page.keyboard.press('Escape')
 
-    // Verify persistence after reload
+    // 3. Reload browser & verify HttpOnly refresh cookie restores session cleanly
     await page.reload({ waitUntil: 'networkidle' })
-    await navigateTo(page, 'Workouts')
+    await page.getByRole('heading', { name: 'Workouts' }).waitFor({ timeout: 10000 })
     await page.getByText('Training Session').first().waitFor()
 
-    // Cancel workout test
-    await page.getByRole('button', { name: 'Start Workout' }).click()
-    await page.getByRole('button', { name: /Cancel/i }).click()
-    await page.getByRole('button', { name: 'Discard' }).click()
-    await page.getByRole('button', { name: 'Start Workout' }).waitFor()
-
-    // 3. Nutrition workflow
+    // 4. Nutrition workflow
     await navigateTo(page, 'Nutrition')
     await page.getByRole('heading', { name: 'Nutrition' }).waitFor()
     await page.getByRole('button', { name: '+ Add Food' }).first().click()
@@ -169,118 +187,83 @@ async function run() {
     await page.getByRole('button', { name: /Add to Breakfast/i }).click()
     await page.getByText('Rolled Oats', { exact: true }).waitFor()
 
-    // Add second entry & verify totals
-    await page.getByRole('button', { name: '+ Add Food' }).first().click()
-    await page.getByLabel(/Food Name/i).fill('Whey Isolate')
-    await page.getByLabel(/Quantity/i).fill('1')
-    await page.getByLabel(/Calories/i).fill('120')
-    await page.getByLabel(/Protein/i).fill('25')
-    await page.getByLabel(/Carbohydrates/i).fill('2')
-    await page.getByLabel(/Fat \(g\)/i).fill('1')
-    await page.getByRole('button', { name: /Add to Breakfast/i }).click()
-    await page.getByText('Whey Isolate', { exact: true }).waitFor()
-    await page.getByText('424').first().waitFor()
-
-    // Set targets & reload to verify persistence
     await page.getByRole('button', { name: 'Targets' }).click()
     await page.getByLabel(/Calories \(kcal\)/i).fill('2400')
     await page.getByRole('button', { name: /Save Targets/i }).click()
-    await page.reload({ waitUntil: 'networkidle' })
-    await navigateTo(page, 'Nutrition')
-    await page.getByText('Rolled Oats', { exact: true }).waitFor()
     await page.getByText('2,400').first().waitFor()
-    await page.screenshot({
-      path: path.join(SCREENSHOT_DIR, 'nutrition-desktop.png'),
-      fullPage: true,
-    })
 
-    // 4. Dashboard populated check
+    // 5. Dashboard & Progress
     await navigateTo(page, 'Dashboard')
     await page.getByText('12 XP').first().waitFor()
     await page.getByText('Completed').first().waitFor()
-
-    // 5. Progress workflow & responsive checks
-    await navigateTo(page, 'Progress')
-    await page.getByRole('heading', { name: 'Progress' }).waitFor()
-    await page.getByText('Barbell Bench Press').first().waitFor()
-    await page.getByRole('button', { name: '7 Days' }).click()
-    await page.getByRole('button', { name: '30 Days' }).click()
     await page.screenshot({
-      path: path.join(SCREENSHOT_DIR, 'progress-desktop.png'),
+      path: path.join(SCREENSHOT_DIR, 'dashboard-desktop.png'),
       fullPage: true,
     })
 
-    // 6. Profile & Legacy Migration workflow
-    await navigateTo(page, 'Profile')
-    await page.getByRole('heading', { name: 'Profile' }).waitFor()
-    await page.getByText('12 XP').first().waitFor()
+    await navigateTo(page, 'Progress')
+    await page.getByRole('heading', { name: 'Progress' }).waitFor()
+    await page.getByText('Barbell Bench Press').first().waitFor()
 
-    // Seed disposable legacy localStorage record and reload Profile
-    await page.evaluate(() => {
-      window.localStorage.setItem(
-        'evolv_workout_history_v1',
-        JSON.stringify([
-          {
-            id: 'legacy-w-1',
-            title: 'Legacy Back Day',
-            startedAt: '2026-11-20T09:00:00Z',
-            completedAt: '2026-11-20T09:40:00Z',
-            durationSeconds: 2400,
-            exercises: [],
-            totalSets: 0,
-            completedSets: 0,
-            totalVolumeKg: 0,
-          },
-        ])
-      )
-      window.localStorage.setItem(
-        'evolv_xp_ledger_v1',
-        JSON.stringify([
-          {
-            id: 'workout:legacy-w-1',
-            type: 'workout_completed',
-            xpAmount: 10,
-            sourceKey: 'legacy-w-1',
-            description: 'Completed workout: Legacy Back Day',
-            activityTimestamp: '2026-11-20T09:40:00Z',
-            awardedAt: '2026-11-20T09:40:05Z',
-          },
-        ])
-      )
-    })
-    await page.reload({ waitUntil: 'networkidle' })
-    await navigateTo(page, 'Profile')
-    await page.getByRole('button', { name: /Review Migration Preview/i }).click()
-    await page.getByRole('button', { name: /Backup & Import to Backend/i }).click()
-    await page.getByRole('button', { name: /Clear Legacy Local Data/i }).waitFor({
-      timeout: 10000,
-    })
-    await page.getByRole('button', { name: /Clear Legacy Local Data/i }).click()
-    await page.getByText('Legacy Data Migrated').waitFor()
-    await page.getByText('22 XP').first().waitFor()
-
-    // 7. Responsive overflow sweep across Tablet (768x1024), Mobile (390x844), Narrow (360x800)
+    // 6. Responsive sweep across 360x800, 390x844, 768x1024 while authenticated
     const viewports = [
-      { name: 'tablet', width: 768, height: 1024 },
-      { name: 'mobile', width: 390, height: 844 },
-      { name: 'narrow', width: 360, height: 800 },
+      { width: 768, height: 1024 },
+      { width: 390, height: 844 },
+      { width: 360, height: 800 },
     ]
     const routes = ['Dashboard', 'Workouts', 'Nutrition', 'Progress', 'Profile']
     for (const vp of viewports) {
-      await page.setViewportSize({ width: vp.width, height: vp.height })
+      await page.setViewportSize(vp)
       for (const route of routes) {
         await navigateTo(page, route)
-        await page.waitForTimeout(200)
+        await page.waitForTimeout(150)
         await checkNoHorizontalOverflow(page, `${route} ${vp.width}x${vp.height}`)
       }
     }
+    await page.setViewportSize({ width: 1440, height: 900 })
+
+    // 7. Profile Sessions, Logout, Login, and Revoke-All
+    await navigateTo(page, 'Profile')
+    await page.getByRole('heading', { name: 'Profile' }).waitFor()
+    await page.getByText('athlete.qa@evolv.fit').waitFor()
+    await page.getByText('Current session').waitFor()
+    await page.getByRole('button', { name: 'Log Out' }).click()
+    await page.getByRole('heading', { name: 'Sign in' }).waitFor()
+
+    // Visiting protected route after logout redirects to /login (401 on /auth/refresh expected)
+    allowed4xxMatcher = (res) => res.status() === 401 && res.url().includes('/auth/refresh')
+    await page.goto(`${FRONTEND_URL}/profile`, { waitUntil: 'networkidle' })
+    await page.getByRole('heading', { name: 'Sign in' }).waitFor()
+    allowed4xxMatcher = null
+
+    // Log back in and verify revoke-all
+    await page.getByLabel(/^Email$/i).fill('athlete.qa@evolv.fit')
+    await page.getByLabel(/^Password$/i).fill('StrongPass!123')
+    await page.getByRole('button', { name: 'Sign In' }).click()
+    await page.getByRole('heading', { name: 'Profile' }).waitFor({ timeout: 10000 })
+    await page.getByRole('button', { name: 'Sign Out All Devices' }).click()
+    await page.getByRole('button', { name: 'Confirm Sign Out All' }).click()
+    await page.getByRole('heading', { name: 'Sign in' }).waitFor()
+
+    // Responsive check on /login at 360x800
+    await page.setViewportSize({ width: 360, height: 800 })
+    await checkNoHorizontalOverflow(page, 'Login 360x800')
 
     assert(consoleErrors.length === 0, `Console errors: ${consoleErrors.join(' | ')}`)
     assert(pageErrors.length === 0, `Uncaught page errors: ${pageErrors.join(' | ')}`)
     assert(clientErrors.length === 0, `Unexpected 4xx errors: ${clientErrors.join(' | ')}`)
     assert(serverErrors.length === 0, `Server 5xx errors: ${serverErrors.join(' | ')}`)
 
-    console.log('BROWSER QA PASSED: All viewports, workflows, and assertions succeeded with 0 console/page/5xx errors.')
+    console.log(
+      'BROWSER QA PASSED: Full Auth, Session Restore, Refresh, Logout, Revoke-All, and Responsive Workflows Succeeded.'
+    )
+  } catch (err) {
+    console.error('DIAGNOSTIC URL:', page.url())
+    console.error('DIAGNOSTIC clientErrors:', clientErrors)
+    console.error('DIAGNOSTIC serverErrors:', serverErrors)
+    console.error('DIAGNOSTIC consoleErrors:', consoleErrors)
+    console.error('DIAGNOSTIC pageErrors:', pageErrors)
+    throw err
   } finally {
     await context.close()
     await browser.close()

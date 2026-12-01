@@ -33,7 +33,56 @@ export interface ApiRequestOptions {
   body?: unknown
   signal?: AbortSignal
   includeDevUser?: boolean
+  skipAuth?: boolean
+  skipAuthRefresh?: boolean
+  retryUnsafeOn401?: boolean
+  credentials?: RequestCredentials
+  csrfHeader?: boolean
   envOverride?: FrontendEnvConfig
+  _retried?: boolean
+}
+
+type RefreshHandler = () => Promise<boolean>
+type SessionExpiredHandler = () => void
+
+let inMemoryAccessToken: string | null = null
+let registeredRefreshHandler: RefreshHandler | null = null
+let registeredSessionExpiredHandler: SessionExpiredHandler | null = null
+let inFlightRefreshPromise: Promise<boolean> | null = null
+
+export function setAccessToken(token: string | null): void {
+  inMemoryAccessToken = token
+}
+
+export function getAccessToken(): string | null {
+  return inMemoryAccessToken
+}
+
+export function registerAuthHandlers(handlers: {
+  refreshAccessToken: RefreshHandler | null
+  onSessionExpired: SessionExpiredHandler | null
+}): void {
+  registeredRefreshHandler = handlers.refreshAccessToken
+  registeredSessionExpiredHandler = handlers.onSessionExpired
+}
+
+export function resetAuthClientState(): void {
+  inMemoryAccessToken = null
+  registeredRefreshHandler = null
+  registeredSessionExpiredHandler = null
+  inFlightRefreshPromise = null
+}
+
+async function runSingleFlightRefresh(): Promise<boolean> {
+  if (!registeredRefreshHandler) {
+    return false
+  }
+  if (!inFlightRefreshPromise) {
+    inFlightRefreshPromise = registeredRefreshHandler().finally(() => {
+      inFlightRefreshPromise = null
+    })
+  }
+  return inFlightRefreshPromise
 }
 
 function buildUrl(
@@ -85,6 +134,17 @@ export function isAbortError(error: unknown): boolean {
   )
 }
 
+function isSafeToRetryAfter401(
+  method: string,
+  options: ApiRequestOptions
+): boolean {
+  const upper = method.toUpperCase()
+  if (upper === 'GET' || upper === 'HEAD' || upper === 'PUT' || upper === 'DELETE') {
+    return true
+  }
+  return Boolean(options.retryUnsafeOn401)
+}
+
 export async function apiRequest<T>(
   path: string,
   options: ApiRequestOptions = {}
@@ -96,6 +156,7 @@ export async function apiRequest<T>(
     )
   }
 
+  const method = options.method ?? 'GET'
   const includeDevUser = options.includeDevUser ?? true
   const headers: Record<string, string> = {
     Accept: 'application/json',
@@ -105,7 +166,13 @@ export async function apiRequest<T>(
     headers['Content-Type'] = 'application/json'
   }
 
-  if (includeDevUser && env.isDev) {
+  if (options.csrfHeader) {
+    headers['X-Requested-With'] = 'EVOLV-SPA'
+  }
+
+  if (inMemoryAccessToken && !options.skipAuth) {
+    headers['Authorization'] = `Bearer ${inMemoryAccessToken}`
+  } else if (includeDevUser && env.isDev && !inMemoryAccessToken) {
     if (!env.devUserId) {
       throw new ApiConfigError(
         'VITE_DEV_USER_ID is missing. Run `python -m app.seeds.dev_user` in backend/ and set VITE_DEV_USER_ID in frontend/.env.'
@@ -119,8 +186,9 @@ export async function apiRequest<T>(
   let response: Response
   try {
     response = await fetch(url, {
-      method: options.method ?? 'GET',
+      method,
       headers,
+      credentials: options.credentials ?? 'include',
       body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
       signal: options.signal,
     })
@@ -133,6 +201,27 @@ export async function apiRequest<T>(
       'Unable to reach the EVOLV backend. Check that the API server is running.',
       { isNetworkError: true }
     )
+  }
+
+  if (
+    response.status === 401 &&
+    !options.skipAuthRefresh &&
+    !options._retried &&
+    registeredRefreshHandler &&
+    inMemoryAccessToken
+  ) {
+    const refreshed = await runSingleFlightRefresh()
+    if (refreshed) {
+      if (isSafeToRetryAfter401(method, options)) {
+        return apiRequest<T>(path, { ...options, _retried: true })
+      }
+      throw new ApiError(
+        401,
+        'Your session was refreshed. Please submit the action again.'
+      )
+    }
+    setAccessToken(null)
+    registeredSessionExpiredHandler?.()
   }
 
   if (response.status === 204) {

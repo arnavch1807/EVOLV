@@ -1,121 +1,179 @@
-import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import './App.css'
+import { useCallback, useEffect, useState } from 'react'
+import {
+  ProtectedRoute,
+  isSafeInternalPath,
+} from './components/auth/ProtectedRoute'
+import { FeedbackModal } from './components/feedback/FeedbackModal'
+import { FeedbackToastRegion } from './components/feedback/FeedbackToastRegion'
+import { AppShell } from './components/layout/AppShell'
+import { AuthProvider, useAuth } from './contexts/AuthContext'
+import { FeedbackProvider } from './context/FeedbackContext'
+import { DashboardPage } from './pages/DashboardPage'
+import { LoginPage } from './pages/LoginPage'
+import { NutritionPage } from './pages/NutritionPage'
+import { ProfilePage } from './pages/ProfilePage'
+import { ProgressPage } from './pages/ProgressPage'
+import { RegisterPage } from './pages/RegisterPage'
+import { WorkoutsPage } from './pages/WorkoutsPage'
+import { NAV_ITEMS, type AppRoute } from './types/navigation'
 
-function App() {
-  const [count, setCount] = useState(0)
+type AuthRoute = 'login' | 'register'
+type ViewRoute = AppRoute | AuthRoute
+
+function resolveRouteFromPath(pathname: string): ViewRoute {
+  const normalized = pathname.replace(/\/+$/, '') || '/'
+  if (normalized === '/login') {
+    return 'login'
+  }
+  if (normalized === '/register') {
+    return 'register'
+  }
+  const match = NAV_ITEMS.find((item) => item.path === normalized)
+  return match ? match.id : 'dashboard'
+}
+
+function getPathForRoute(route: ViewRoute): string {
+  if (route === 'login') {
+    return '/login'
+  }
+  if (route === 'register') {
+    return '/register'
+  }
+  const match = NAV_ITEMS.find((item) => item.id === route)
+  return match ? match.path : '/'
+}
+
+function renderProtectedPage(route: AppRoute) {
+  switch (route) {
+    case 'dashboard':
+      return <DashboardPage />
+    case 'workouts':
+      return <WorkoutsPage />
+    case 'nutrition':
+      return <NutritionPage />
+    case 'progress':
+      return <ProgressPage />
+    case 'profile':
+      return <ProfilePage />
+  }
+}
+
+function AppContent() {
+  const { isAuthenticated, isLoading } = useAuth()
+  const [activeRoute, setActiveRoute] = useState<ViewRoute>(() =>
+    resolveRouteFromPath(window.location.pathname)
+  )
+  const [returnTo, setReturnTo] = useState<string>(() => {
+    const current = window.location.pathname
+    return isSafeInternalPath(current) ? current : '/'
+  })
+
+  useEffect(() => {
+    const handlePopState = () => {
+      setActiveRoute(resolveRouteFromPath(window.location.pathname))
+    }
+
+    window.addEventListener('popstate', handlePopState)
+    return () => window.removeEventListener('popstate', handlePopState)
+  }, [])
+
+  const navigatePath = useCallback(
+    (route: ViewRoute, options: { replace?: boolean } = {}) => {
+      const targetPath = getPathForRoute(route)
+      if (window.location.pathname !== targetPath) {
+        if (options.replace) {
+          window.history.replaceState({}, '', targetPath)
+        } else {
+          window.history.pushState({}, '', targetPath)
+        }
+      }
+      setActiveRoute(route)
+      window.scrollTo({ top: 0 })
+    },
+    []
+  )
+
+  useEffect(() => {
+    if (
+      !isLoading &&
+      isAuthenticated &&
+      (activeRoute === 'login' || activeRoute === 'register')
+    ) {
+      const safeDest = isSafeInternalPath(returnTo) ? returnTo : '/'
+      navigatePath(resolveRouteFromPath(safeDest), { replace: true })
+    }
+  }, [isLoading, isAuthenticated, activeRoute, returnTo, navigatePath])
+
+  const handleUnauthenticated = useCallback(
+    (safeReturnTo: string) => {
+      setReturnTo(safeReturnTo)
+      navigatePath('login', { replace: true })
+    },
+    [navigatePath]
+  )
+
+  const handleAuthSuccess = useCallback(() => {
+    const safeDest = isSafeInternalPath(returnTo) ? returnTo : '/'
+    setReturnTo('/')
+    navigatePath(resolveRouteFromPath(safeDest), { replace: true })
+  }, [returnTo, navigatePath])
+
+  if (activeRoute === 'login') {
+    if (isLoading) {
+      return (
+        <div className="evolv-auth-loading" role="status" aria-live="polite">
+          <span>Restoring EVOLV session...</span>
+        </div>
+      )
+    }
+    return (
+      <LoginPage
+        onSuccess={handleAuthSuccess}
+        onNavigateRegister={() => navigatePath('register')}
+      />
+    )
+  }
+
+  if (activeRoute === 'register') {
+    if (isLoading) {
+      return (
+        <div className="evolv-auth-loading" role="status" aria-live="polite">
+          <span>Restoring EVOLV session...</span>
+        </div>
+      )
+    }
+    return (
+      <RegisterPage
+        onSuccess={handleAuthSuccess}
+        onNavigateLogin={() => navigatePath('login')}
+      />
+    )
+  }
 
   return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.tsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
+    <ProtectedRoute
+      intendedPath={window.location.pathname}
+      onUnauthenticated={handleUnauthenticated}
+    >
+      <FeedbackProvider>
+        <AppShell
+          activeRoute={activeRoute}
+          onNavigate={(route) => navigatePath(route)}
         >
-          Count is {count}
-        </button>
-      </section>
+          {renderProtectedPage(activeRoute)}
+        </AppShell>
+        <FeedbackToastRegion />
+        <FeedbackModal />
+      </FeedbackProvider>
+    </ProtectedRoute>
+  )
+}
 
-      <div className="ticks"></div>
-
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
-
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
+function App() {
+  return (
+    <AuthProvider>
+      <AppContent />
+    </AuthProvider>
   )
 }
 

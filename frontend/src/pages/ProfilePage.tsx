@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { AccountSessionsSection } from '../components/profile/AccountSessionsSection'
 import { LegacyMigrationSection } from '../components/profile/LegacyMigrationSection'
 import { ApiStateBanner } from '../components/ui/ApiStateBanner'
 import { ProgressBar } from '../components/ui/ProgressBar'
@@ -131,6 +132,8 @@ export function ProfilePage() {
           </span>
         </div>
       </section>
+
+      <AccountSessionsSection />
 
       <LegacyMigrationSection
         onMigrationVerified={() => void loadXpProfile()}
