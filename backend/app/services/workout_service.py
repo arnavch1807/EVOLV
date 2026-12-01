@@ -5,6 +5,7 @@ from datetime import date, datetime, time, timezone
 from decimal import Decimal
 
 from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
 from app.models.mixins import utc_now
@@ -179,7 +180,11 @@ def start_workout(
         started_at=utc_now(),
     )
     db.add(workout)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError as exc:
+        db.rollback()
+        raise WorkoutConflictError("An active workout session already exists.") from exc
     return _get_owned_workout(db, user_id, workout.id, with_children=True)
 
 

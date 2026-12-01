@@ -66,10 +66,29 @@ Interactive API documentation will be available at:
 From `backend/` with `.venv` activated:
 
 ```powershell
-pytest
+# Run the fast SQLite unit & API regression suite
+pytest -v -m "not postgres"
+
+# Preview generated PostgreSQL DDL without a live database
+alembic upgrade head --sql
 ```
 
-Note: Endpoint tests use FastAPI dependency overrides to test both healthy and failing database states without requiring a live PostgreSQL server. Model tests (`tests/test_models.py`) run against an isolated in-memory SQLite database with `PRAGMA foreign_keys=ON` enabled so constraints, relationships, and cascades can be verified locally without PostgreSQL.
+### PostgreSQL Integration Tests
+
+Real PostgreSQL 16 integration, migration, concurrency, constraint, and timezone-analytics tests live in `tests/test_postgres_integration.py` (marked with `@pytest.mark.postgres`).
+
+When `EVOLV_PG_TEST_URL` is set to a disposable PostgreSQL test database:
+
+```powershell
+$env:EVOLV_PG_TEST_URL = "postgresql+psycopg://evolv_test:evolv_test_password@localhost:5432/evolv_test"
+$env:DATABASE_URL = $env:EVOLV_PG_TEST_URL
+alembic upgrade head
+pytest -v -m postgres
+```
+
+- **Local runs without `EVOLV_PG_TEST_URL`**: `@pytest.mark.postgres` tests skip cleanly so local SQLite development remains fast.
+- **CI runs (`.github/workflows/backend-ci.yml`)**: Spins up a disposable PostgreSQL 16 service container, runs `pytest -v -m "not postgres"`, runs `alembic upgrade head`, and runs `pytest -v -m postgres` (which fails loudly if `EVOLV_PG_TEST_URL` is missing or any test fails).
+- **SQLite vs PostgreSQL differences**: SQLite tests use `Base.metadata.create_all()` in memory, whereas PostgreSQL integration tests verify the real Alembic migration chain (`0001`–`0003`, including partial unique index `uq_workout_sessions_one_active_per_user`), `Numeric` precision, `TIMESTAMPTZ` UTC normalization, `ON DELETE SET NULL`, `SAVEPOINT` recovery, and concurrent multi-session transactions (`ThreadPoolExecutor`).
 
 ## Database Architecture & Domain Models
 

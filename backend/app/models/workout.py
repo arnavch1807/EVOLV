@@ -16,6 +16,7 @@ from sqlalchemy import (
     String,
     Uuid,
     func,
+    text,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -74,6 +75,13 @@ class WorkoutSession(TimestampMixin, Base):
             "user_id",
             "status",
             "completed_at",
+        ),
+        Index(
+            "uq_workout_sessions_one_active_per_user",
+            "user_id",
+            unique=True,
+            postgresql_where=text("status = 'active'"),
+            sqlite_where=text("status = 'active'"),
         ),
     )
 

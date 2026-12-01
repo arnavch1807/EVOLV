@@ -1,0 +1,67 @@
+name: Backend CI
+
+on:
+  push:
+    branches:
+      - master
+  pull_request:
+    branches:
+      - master
+
+jobs:
+  backend-verification:
+    name: SQLite & PostgreSQL 16 Verification
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: evolv_test
+          POSTGRES_PASSWORD: evolv_test_password
+          POSTGRES_DB: evolv_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U evolv_test -d evolv_test"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+
+    defaults:
+      run:
+        working-directory: backend
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+
+      - name: Install backend dependencies
+        run: python -m pip install --upgrade pip && pip install -r requirements.txt
+
+      - name: Compile-check Python sources
+        run: python -m compileall -q app tests alembic
+
+      - name: Verify Alembic offline PostgreSQL DDL
+        run: alembic upgrade head --sql > /dev/null
+
+      - name: Run SQLite regression suite
+        run: pytest -v -m "not postgres"
+
+      - name: Apply Alembic migrations to PostgreSQL 16
+        env:
+          DATABASE_URL: postgresql+psycopg://evolv_test:evolv_test_password@localhost:5432/evolv_test
+        run: alembic upgrade head
+
+      - name: Run PostgreSQL 16 integration, concurrency, and analytics suite
+        env:
+          DATABASE_URL: postgresql+psycopg://evolv_test:evolv_test_password@localhost:5432/evolv_test
+          EVOLV_PG_TEST_URL: postgresql+psycopg://evolv_test:evolv_test_password@localhost:5432/evolv_test
+        run: pytest -v -m postgres
