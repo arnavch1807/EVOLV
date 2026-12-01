@@ -69,4 +69,41 @@ From `backend/` with `.venv` activated:
 pytest
 ```
 
-Note: Endpoint tests use FastAPI dependency overrides to test both healthy and failing database states without requiring a live PostgreSQL server.
+Note: Endpoint tests use FastAPI dependency overrides to test both healthy and failing database states without requiring a live PostgreSQL server. Model tests (`tests/test_models.py`) run against an isolated in-memory SQLite database with `PRAGMA foreign_keys=ON` enabled so constraints, relationships, and cascades can be verified locally without PostgreSQL.
+
+## Database Architecture & Domain Models
+
+All ORM models live under `app/models/` and share `Base` from `app/database.py`:
+
+- **`users`** (`User`): Ownership boundary for user-specific workouts, meals, nutrition targets, and XP ledger entries. Uses a UUID primary key and an optional unique `email`.
+- **`exercises`** (`Exercise`): Reusable exercise catalogue keyed by stable slug IDs (e.g., `chest-barbell-bench`) matching the frontend catalogue.
+- **`workout_sessions`** (`WorkoutSession`): Training sessions (`active`, `completed`, `cancelled`) owned by a user, ordered by `WorkoutExercise.position`.
+- **`workout_exercises`** (`WorkoutExercise`): Joins a `WorkoutSession` to an optional `Exercise` (`ON DELETE SET NULL`) and stores immutable snapshot fields (`exercise_name_snapshot`, `muscle_group_snapshot`, `is_bodyweight_snapshot`) so historical workouts survive catalogue changes.
+- **`workout_sets`** (`WorkoutSet`): Individual sets (`set_number`, `repetitions`, nullable `weight` `Numeric(7, 2)` for bodyweight exercises, `is_completed`).
+- **`meals`** (`Meal`): One meal bucket per `(user_id, meal_date, category)` (`uq_meals_user_date_category`) where `meal_date` is the user's local calendar `DATE` and `logged_at` is the UTC `TIMESTAMPTZ` timestamp.
+- **`meal_entries`** (`MealEntry`): Individual food items inside a `Meal` with exact logged quantity, unit (`g`, `ml`, `serving`, `piece`), calories, and macronutrients.
+- **`nutrition_targets`** (`NutritionTarget`): Optional 1:1 daily calorie and macronutrient targets per user.
+- **`xp_ledger`** (`XPLedger`): Append-only XP reward ledger with `UNIQUE(user_id, event_key)` (`uq_xp_ledger_user_event_key`) to prevent duplicate rewards.
+
+### Key Schema Decisions
+
+- **UUID Primary Keys**: User-owned and transactional records use UUIDs (`Uuid(as_uuid=True)`) so IDs are collision-free, non-enumerable, and compatible with migrating client-generated `localStorage` records. Catalogue `exercises` keep `String(64)` slug IDs.
+- **XP Ledger Independence**: `xp_ledger.source_id` is a plain string with **no foreign key** to `workout_sessions` or `meals`. Deleting a workout or meal never deletes or revokes previously earned XP.
+- **`meal_date` vs `logged_at`**: `meal_date` (`DATE`) represents the calendar day shown in the Nutrition UI regardless of user timezone, while `logged_at` (`TIMESTAMPTZ`) records the exact UTC instant the meal was logged.
+
+## Database Migrations (Alembic)
+
+Schema changes are managed exclusively by Alembic (`alembic.ini`, `alembic/env.py`, `alembic/versions/`). `DATABASE_URL` is loaded dynamically from `app.config.get_settings()` (never hardcoded in `alembic.ini`).
+
+From `backend/` with `.venv` activated:
+
+```powershell
+# Apply all migrations to PostgreSQL
+alembic upgrade head
+
+# Roll back the initial migration
+alembic downgrade base
+
+# Preview generated PostgreSQL DDL without a live database connection
+alembic upgrade head --sql
+```

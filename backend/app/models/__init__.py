@@ -1,0 +1,23 @@
+"""SQLAlchemy domain models for EVOLV."""
+
+from app.models.nutrition import Meal, MealEntry, NutritionTarget
+from app.models.user import User
+from app.models.workout import (
+    Exercise,
+    WorkoutExercise,
+    WorkoutSession,
+    WorkoutSet,
+)
+from app.models.xp import XPLedger
+
+__all__ = [
+    "Exercise",
+    "Meal",
+    "MealEntry",
+    "NutritionTarget",
+    "User",
+    "WorkoutExercise",
+    "WorkoutSession",
+    "WorkoutSet",
+    "XPLedger",
+]
