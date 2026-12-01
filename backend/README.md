@@ -107,3 +107,80 @@ alembic downgrade base
 # Preview generated PostgreSQL DDL without a live database connection
 alembic upgrade head --sql
 ```
+
+## Exercise Catalogue Seeding
+
+The initial 26 exercises across 7 muscle groups (`Chest`, `Back`, `Shoulders`, `Biceps`, `Triceps`, `Legs`, `Core`) mirror `frontend/src/data/exercises.ts` and preserve every frontend slug ID (`chest-barbell-bench`, `back-pull-up`, etc.) and `is_bodyweight` flag.
+
+From `backend/` with `.venv` activated (after `alembic upgrade head`):
+
+```powershell
+# Idempotent seed: inserts missing exercises, preserves manual edits to existing rows
+python -m app.seeds.exercises
+
+# Optional: overwrite existing seeded rows to match canonical definitions
+python -m app.seeds.exercises --update-existing
+```
+
+To introduce new default catalogue entries, append `ExerciseSeedItem(...)` entries to `INITIAL_EXERCISES` in `app/seeds/exercises.py` (matching the `MuscleGroup` values) and re-run `python -m app.seeds.exercises`. Re-running never duplicates rows or deletes user-related records.
+
+## Exercise Catalogue REST API
+
+The Exercise Catalogue API is read-only and backed by SQLAlchemy queries against `exercises`.
+
+### Endpoints
+
+- **`GET /api/v1/exercises`** — List catalogue exercises with deterministic ordering (`muscle_group`, `name`, `id`).
+  - Query parameters:
+    - `muscle_group` (optional): `Chest`, `Back`, `Shoulders`, `Biceps`, `Triceps`, `Legs`, `Core`
+    - `search` (optional, max 100 chars): Case-insensitive substring search on `name` (SQL `LIKE` wildcards escaped)
+    - `limit` (optional, default `50`, `1..100`)
+    - `offset` (optional, default `0`, `>= 0`)
+- **`GET /api/v1/exercises/{exercise_id}`** — Retrieve a single exercise by its slug ID.
+
+### Example Requests & Responses
+
+List Chest exercises matching `press`:
+
+```powershell
+Invoke-RestMethod "http://localhost:8000/api/v1/exercises?muscle_group=Chest&search=press"
+```
+
+```json
+{
+  "items": [
+    {
+      "id": "chest-barbell-bench",
+      "name": "Barbell Bench Press",
+      "muscle_group": "Chest",
+      "is_bodyweight": false
+    },
+    {
+      "id": "chest-incline-db",
+      "name": "Incline Dumbbell Press",
+      "muscle_group": "Chest",
+      "is_bodyweight": false
+    }
+  ],
+  "total": 2,
+  "limit": 50,
+  "offset": 0
+}
+```
+
+Retrieve one exercise (`GET /api/v1/exercises/chest-push-up`):
+
+```json
+{
+  "id": "chest-push-up",
+  "name": "Push-Up",
+  "muscle_group": "Chest",
+  "is_bodyweight": true
+}
+```
+
+### Error Responses
+
+- `404 Not Found`: Unknown `exercise_id` (`{"detail": "Exercise '<id>' was not found."}`).
+- `422 Unprocessable Entity`: Invalid `muscle_group`, `limit`, or `offset` query parameter.
+- `503 Service Unavailable`: Database error (`{"detail": "Database is currently unavailable."}` — no SQL or credentials exposed).
