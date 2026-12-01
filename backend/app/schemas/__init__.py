@@ -1,4 +1,22 @@
+from app.schemas.dashboard import (
+    DashboardNutritionOverview,
+    DashboardNutritionTrendPoint,
+    DashboardSummaryResponse,
+    DashboardWorkoutOverview,
+    DashboardWorkoutTrendPoint,
+    NutritionTargetProgress,
+    RecentActivityItem,
+    RecentWorkoutSummary,
+)
 from app.schemas.exercise import ExerciseListResponse, ExerciseResponse, MuscleGroup
+from app.schemas.progress import (
+    AggregationInterval,
+    NutritionProgressPoint,
+    NutritionProgressResponse,
+    ProgressOverviewResponse,
+    WorkoutProgressBucket,
+    WorkoutProgressResponse,
+)
 from app.schemas.nutrition import (
     DailyMealsResponse,
     FoodUnit,
@@ -37,7 +55,13 @@ from app.schemas.xp import (
 
 __all__ = [
     "ActiveWorkoutResponse",
+    "AggregationInterval",
     "DailyMealsResponse",
+    "DashboardNutritionOverview",
+    "DashboardNutritionTrendPoint",
+    "DashboardSummaryResponse",
+    "DashboardWorkoutOverview",
+    "DashboardWorkoutTrendPoint",
     "ExerciseListResponse",
     "ExerciseResponse",
     "FoodUnit",
@@ -50,12 +74,20 @@ __all__ = [
     "MealResponse",
     "MealUpdateRequest",
     "MuscleGroup",
+    "NutritionProgressPoint",
+    "NutritionProgressResponse",
+    "NutritionTargetProgress",
     "NutritionTargetResponse",
     "NutritionTargetUpsertRequest",
+    "ProgressOverviewResponse",
+    "RecentActivityItem",
+    "RecentWorkoutSummary",
     "WorkoutCreateRequest",
     "WorkoutExerciseCreateRequest",
     "WorkoutExerciseResponse",
     "WorkoutHistoryResponse",
+    "WorkoutProgressBucket",
+    "WorkoutProgressResponse",
     "WorkoutSessionDetailResponse",
     "WorkoutSessionSummaryResponse",
     "WorkoutSetCreateRequest",

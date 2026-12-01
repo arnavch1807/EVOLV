@@ -1,3 +1,4 @@
+from app.services.dashboard_service import get_dashboard_summary
 from app.services.nutrition_service import (
     NutritionConflictError,
     NutritionNotFoundError,
@@ -15,6 +16,15 @@ from app.services.nutrition_service import (
     update_meal,
     update_meal_entry,
     upsert_nutrition_targets,
+)
+from app.services.progress_service import (
+    InvalidTimezoneError,
+    ProgressValidationError,
+    get_nutrition_progress,
+    get_progress_overview,
+    get_workout_progress,
+    parse_timezone,
+    resolve_date_range,
 )
 from app.services.workout_service import (
     WorkoutConflictError,
@@ -70,9 +80,13 @@ __all__ = [
     "delete_meal_entry",
     "delete_set",
     "get_active_workout",
+    "get_dashboard_summary",
     "get_meal",
+    "get_nutrition_progress",
     "get_nutrition_targets",
+    "get_progress_overview",
     "get_workout_detail",
+    "get_workout_progress",
     "get_xp_summary",
     "list_meals_for_date",
     "list_workout_history",

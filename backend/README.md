@@ -354,3 +354,20 @@ The XP Engine (`/api/v1/xp`) maintains an immutable, append-only `xp_ledger` as 
 
 - **`GET /api/v1/xp/summary`** — Return `total_xp`, `current_level`, `current_level_xp`, `next_level_xp`, `xp_into_current_level`, `xp_remaining`, and `progress_percentage`.
 - **`GET /api/v1/xp/ledger?limit=20&offset=0`** — Return paginated `xp_ledger` events ordered newest-first with deterministic UUID tie-breaking (`limit` `1..100`, `offset` `>= 0`).
+
+## Dashboard & Progress Analytics REST API
+
+Read-only, user-scoped aggregation endpoints derived directly from persisted workouts, nutrition entries, targets, and the XP ledger.
+
+### Endpoints
+
+- **`GET /api/v1/dashboard/summary?date=YYYY-MM-DD&tz=UTC&activity_limit=10`** — Consolidated dashboard overview: `xp` summary, `workout_overview` (completed workouts only), `nutrition_overview` (today's totals, targets, and null-safe completion percentages), 7-day `workout_trend`, 7-day `nutrition_trend`, and `recent_activity` from `xp_ledger`.
+- **`GET /api/v1/progress/workouts?start_date=...&end_date=...&interval=day&tz=UTC`** — Completed workout counts, durations, completed sets, `total_volume_kg`, and continuous zero-filled `day` or `week` series. Volume counts only completed weighted sets (`is_completed = true AND weight IS NOT NULL`).
+- **`GET /api/v1/progress/nutrition?start_date=...&end_date=...&interval=day`** — Persisted daily/weekly macro totals, logged-day averages, target compliance counts, and continuous zero-filled `series`.
+- **`GET /api/v1/progress/overview?start_date=...&end_date=...&tz=UTC`** — Combined overview reusing XP, workout, and nutrition analytics.
+
+### Date & Timezone Semantics
+
+- **Workouts**: `WorkoutSession.completed_at` is stored in UTC and converted to the caller's IANA `tz` (default `UTC`) using half-open UTC bounds `[start_utc, end_exclusive_utc)` so local day boundaries never suffer off-by-one errors.
+- **Nutrition**: `Meal.meal_date` is already a local calendar `DATE` and is filtered inclusively (`start_date <= meal_date <= end_date`) without UTC conversion.
+- Date ranges default to the last 30 days and are capped at 366 days (`400` if `end_date < start_date` or range > 366 days; `422` for invalid `tz`).
