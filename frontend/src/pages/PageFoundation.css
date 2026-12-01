@@ -1,0 +1,82 @@
+.evolv-page {
+  display: flex;
+  flex-direction: column;
+  gap: 1.75rem;
+}
+
+.evolv-page__header {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  padding-left: 1rem;
+  border-left: 2px solid var(--accent);
+}
+
+.evolv-page__title {
+  font-size: clamp(1.85rem, 3.6vw, 2.75rem);
+  font-weight: 700;
+  line-height: 1.06;
+  letter-spacing: -0.03em;
+  color: var(--text-h);
+}
+
+.evolv-page__description {
+  max-width: 60ch;
+  font-size: 0.95rem;
+  line-height: 1.55;
+  color: var(--text);
+}
+
+.evolv-page__band {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+}
+
+.evolv-page__module {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  padding: 1.25rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.evolv-page__module:last-child {
+  border-bottom: none;
+}
+
+.evolv-page__module-title {
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--text-h);
+}
+
+.evolv-page__module-copy {
+  font-size: 0.88rem;
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+
+.evolv-page__status {
+  font-family: var(--mono);
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
+@media (min-width: 768px) {
+  .evolv-page__band {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .evolv-page__module {
+    padding: 1.5rem;
+    border-bottom: none;
+    border-right: 1px solid var(--border);
+  }
+
+  .evolv-page__module:last-child {
+    border-right: none;
+  }
+}

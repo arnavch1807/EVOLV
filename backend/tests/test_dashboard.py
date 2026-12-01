@@ -115,8 +115,8 @@ def test_dashboard_excludes_active_and_cancelled_workouts_and_isolates_users(
     headers_a = _headers(user_a_id)
     headers_b = _headers(user_b_id)
 
-    # 1. Completed workout for User A today
-    today_str = date.today().isoformat()
+    # 1. Completed workout for User A today (in UTC, matching tz=UTC default)
+    today_str = datetime.now(timezone.utc).date().isoformat()
     w1 = client.post("/api/v1/workouts", json={"title": "Push"}, headers=headers_a).json()["id"]
     ex1 = client.post(
         f"/api/v1/workouts/{w1}/exercises",

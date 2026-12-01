@@ -1,0 +1,120 @@
+.evolv-daily {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1.25rem;
+}
+
+.evolv-daily__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.evolv-daily__heading {
+  margin-top: 0.25rem;
+  font-size: 1.05rem;
+  color: var(--text-h);
+}
+
+.evolv-daily__status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-family: var(--mono);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.evolv-daily__dot {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 1px;
+}
+
+.evolv-daily__status--done {
+  color: var(--accent);
+}
+
+.evolv-daily__status--done .evolv-daily__dot {
+  background: var(--accent);
+}
+
+.evolv-daily__status--pending {
+  color: var(--amber);
+}
+
+.evolv-daily__status--pending .evolv-daily__dot {
+  background: var(--amber);
+}
+
+.evolv-daily__metric-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.evolv-daily__figure {
+  display: flex;
+  align-items: baseline;
+  gap: 0.25rem;
+  font-family: var(--mono);
+}
+
+.evolv-daily__count {
+  font-size: clamp(2rem, 3.2vw, 2.5rem);
+  font-weight: 700;
+  line-height: 1;
+  color: var(--text-h);
+}
+
+.evolv-daily__planned {
+  font-size: 1.1rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.evolv-daily__unit {
+  font-size: 0.82rem;
+  color: var(--text-muted);
+}
+
+.evolv-daily__breakdown {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+  padding-top: 0.875rem;
+  border-top: 1px solid var(--border);
+}
+
+.evolv-daily__stat {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.evolv-daily__stat-value {
+  font-family: var(--mono);
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+
+.evolv-daily__stat-value--done {
+  color: var(--accent);
+}
+
+.evolv-daily__stat-value--remaining {
+  color: var(--text-muted);
+}
+
+@media (min-width: 768px) {
+  .evolv-daily {
+    padding: 1.5rem;
+  }
+}

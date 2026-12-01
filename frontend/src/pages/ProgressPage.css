@@ -1,0 +1,163 @@
+.evolv-progress-page {
+  display: flex;
+  flex-direction: column;
+  gap: 1.75rem;
+}
+
+.evolv-progress-page__header {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  padding-bottom: 1.5rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.evolv-progress-page__identity {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  padding-left: 1rem;
+  border-left: 2px solid var(--accent);
+}
+
+.evolv-progress-page__title {
+  font-size: clamp(1.85rem, 3.6vw, 2.75rem);
+  font-weight: 700;
+  line-height: 1.06;
+  letter-spacing: -0.03em;
+  color: var(--text-h);
+}
+
+.evolv-progress-page__subtitle {
+  max-width: 58ch;
+  font-size: 0.94rem;
+  color: var(--text);
+}
+
+.evolv-progress-page__ranges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.evolv-progress-page__range-btn {
+  min-height: 2.4rem;
+  padding: 0.4rem 0.85rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--text-muted);
+  font-family: var(--mono);
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition:
+    border-color var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out),
+    background-color var(--dur-fast) var(--ease-out),
+    transform var(--dur-instant) var(--ease-out);
+}
+
+.evolv-progress-page__range-btn:hover {
+  border-color: var(--border-strong);
+  color: var(--text-h);
+}
+
+.evolv-progress-page__range-btn--active {
+  background: var(--accent-bg);
+  border-color: var(--accent-border);
+  color: var(--accent);
+}
+
+.evolv-progress-page__range-btn:active {
+  transform: scale(var(--press-scale));
+}
+
+.evolv-progress-page__range-btn:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+.evolv-progress-page__overview {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+}
+
+.evolv-progress-page__metric {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 1rem 1.125rem;
+  border-bottom: 1px solid var(--border);
+  border-right: 1px solid var(--border);
+}
+
+.evolv-progress-page__metric:nth-child(2n) {
+  border-right: none;
+}
+
+.evolv-progress-page__metric:nth-last-child(-n + 2) {
+  border-bottom: none;
+}
+
+.evolv-progress-page__metric-val {
+  font-family: var(--mono);
+  font-size: clamp(1.35rem, 2.6vw, 1.85rem);
+  font-weight: 700;
+  line-height: 1.05;
+  color: var(--text-h);
+}
+
+.evolv-progress-page__metric-val--accent {
+  color: var(--accent);
+}
+
+.evolv-progress-page__body {
+  display: flex;
+  flex-direction: column;
+  gap: 2rem;
+  animation: evolv-enter var(--dur-base) var(--ease-out) both;
+}
+
+.evolv-progress-page__training-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2rem;
+}
+
+@media (min-width: 768px) {
+  .evolv-progress-page__header {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: flex-end;
+  }
+
+  .evolv-progress-page__overview {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .evolv-progress-page__metric {
+    padding: 1.25rem 1.35rem;
+    border-bottom: none;
+    border-right: 1px solid var(--border);
+  }
+
+  .evolv-progress-page__metric:nth-child(2n) {
+    border-right: 1px solid var(--border);
+  }
+
+  .evolv-progress-page__metric:last-child {
+    border-right: none;
+  }
+}
+
+@media (min-width: 1024px) {
+  .evolv-progress-page__training-grid {
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+    gap: 2.5rem;
+    align-items: start;
+  }
+}

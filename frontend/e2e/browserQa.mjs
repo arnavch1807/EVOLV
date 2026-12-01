@@ -222,7 +222,39 @@ async function run() {
     }
     await page.setViewportSize({ width: 1440, height: 900 })
 
-    // 7. Profile Sessions, Logout, Login, and Revoke-All
+    // 7. Independent User B browser context isolation check (while User A remains logged in)
+    const contextB = await browser.newContext({
+      viewport: { width: 1440, height: 900 },
+    })
+    const pageB = await contextB.newPage()
+    try {
+      await pageB.goto(`${FRONTEND_URL}/register`, { waitUntil: 'networkidle' })
+      await pageB.getByLabel(/Display Name/i).fill('Athlete B')
+      await pageB.getByLabel(/^Email$/i).fill('athlete.b@evolv.fit')
+      await pageB.getByLabel(/^Password \(minimum/i).fill('StrongPassB!123')
+      await pageB.getByLabel(/Confirm Password/i).fill('StrongPassB!123')
+      await pageB.getByRole('button', { name: 'Create Account' }).click()
+      await pageB.getByRole('heading', { name: /Athlete B/i }).waitFor({ timeout: 10000 })
+
+      const dashB = await pageB.locator('main').innerText()
+      assert(dashB.includes('0 XP'), 'User B dashboard must show 0 XP (isolated from User A)')
+      assert(/pending/i.test(dashB), 'User B dashboard must show Pending (isolated from User A)')
+
+      // Logging out User B must NOT log out User A
+      await navigateTo(pageB, 'Profile')
+      await pageB.getByText('athlete.b@evolv.fit').waitFor()
+      await pageB.getByRole('button', { name: 'Log Out' }).click()
+      await pageB.getByRole('heading', { name: 'Sign in' }).waitFor()
+    } finally {
+      await contextB.close()
+    }
+
+    // Verify User A is still authenticated with 12 XP after User B logged out
+    await page.reload({ waitUntil: 'networkidle' })
+    await navigateTo(page, 'Dashboard')
+    await page.getByText('12 XP').first().waitFor()
+
+    // 8. Profile Sessions, Logout, Login, and Revoke-All for User A
     await navigateTo(page, 'Profile')
     await page.getByRole('heading', { name: 'Profile' }).waitFor()
     await page.getByText('athlete.qa@evolv.fit').waitFor()

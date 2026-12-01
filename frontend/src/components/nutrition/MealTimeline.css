@@ -1,0 +1,300 @@
+.evolv-timeline {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.evolv-timeline__heading {
+  margin-top: 0.25rem;
+  font-size: 1.25rem;
+  color: var(--text-h);
+}
+
+.evolv-timeline__groups {
+  display: flex;
+  flex-direction: column;
+}
+
+.evolv-meal {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  padding: 1.15rem 0;
+  border-top: 1px solid var(--border);
+}
+
+.evolv-meal:last-child {
+  border-bottom: 1px solid var(--border);
+}
+
+.evolv-meal--active {
+  border-top-color: var(--border-strong);
+}
+
+.evolv-meal__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.evolv-meal__identity {
+  display: flex;
+  align-items: baseline;
+  gap: 0.9rem;
+  min-width: 0;
+}
+
+.evolv-meal__index {
+  font-family: var(--mono);
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+.evolv-meal__index--active {
+  color: var(--accent);
+}
+
+.evolv-meal__title-row {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+}
+
+.evolv-meal__name {
+  font-size: 1.2rem;
+  font-weight: 700;
+  color: var(--text-h);
+}
+
+.evolv-meal__count {
+  font-family: var(--mono);
+  font-size: 0.76rem;
+  color: var(--accent);
+}
+
+.evolv-meal__empty-inline {
+  font-size: 0.84rem;
+  color: var(--text-muted);
+}
+
+.evolv-meal__macros {
+  margin-top: 0.25rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+  font-family: var(--mono);
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
+.evolv-meal__cal {
+  color: var(--tone-calories);
+  font-weight: 700;
+}
+
+.evolv-meal__head-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-shrink: 0;
+}
+
+.evolv-meal__toggle-btn {
+  min-height: 2.35rem;
+  padding: 0.4rem 0.7rem;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+  font-family: var(--mono);
+  font-size: 0.74rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    border-color var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out);
+}
+
+.evolv-meal__toggle-btn:hover {
+  border-color: var(--border-strong);
+  color: var(--text-h);
+}
+
+.evolv-meal__toggle-btn:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+.evolv-meal__add-btn {
+  min-height: 2.35rem;
+  padding: 0.45rem 0.9rem;
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  color: var(--text-h);
+  font-family: var(--mono);
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition:
+    border-color var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out),
+    transform var(--dur-instant) var(--ease-out);
+}
+
+.evolv-meal__add-btn:hover {
+  border-color: var(--accent-border);
+  color: var(--accent);
+}
+
+.evolv-meal__add-btn:active {
+  transform: scale(var(--press-scale));
+}
+
+.evolv-meal__add-btn:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+.evolv-meal__foods {
+  list-style: none;
+  margin: 0;
+  padding: 0 0 0 2.05rem;
+  display: flex;
+  flex-direction: column;
+  animation: evolv-enter var(--dur-base) var(--ease-out) both;
+}
+
+.evolv-food-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.75rem 0.5rem;
+  border-top: 1px solid var(--border);
+  transition: background-color var(--dur-fast) var(--ease-out);
+}
+
+.evolv-food-row:hover {
+  background: var(--surface);
+}
+
+.evolv-food-row__main {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  min-width: 0;
+}
+
+.evolv-food-row__title-line {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.evolv-food-row__name {
+  font-size: 0.96rem;
+  font-weight: 600;
+  color: var(--text-h);
+  overflow-wrap: anywhere;
+}
+
+.evolv-food-row__qty {
+  font-family: var(--mono);
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
+.evolv-food-row__macros {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+  font-family: var(--mono);
+  font-size: 0.76rem;
+  color: var(--text-muted);
+}
+
+.evolv-food-row__cal {
+  color: var(--tone-calories);
+  font-weight: 600;
+}
+
+.evolv-food-row__macro-p {
+  color: var(--tone-protein);
+}
+
+.evolv-food-row__macro-c {
+  color: var(--tone-carbs);
+}
+
+.evolv-food-row__macro-f {
+  color: var(--tone-fats);
+}
+
+.evolv-food-row__notes {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  font-style: italic;
+}
+
+.evolv-food-row__actions {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex-shrink: 0;
+}
+
+.evolv-food-row__btn {
+  min-height: 2.25rem;
+  padding: 0.3rem 0.65rem;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  border: 1px solid var(--border);
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: 0.74rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    border-color var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out),
+    transform var(--dur-instant) var(--ease-out);
+}
+
+.evolv-food-row__btn:hover {
+  border-color: var(--border-strong);
+  color: var(--text-h);
+}
+
+.evolv-food-row__btn--del {
+  min-width: 2.25rem;
+  font-size: 1rem;
+  color: var(--text-muted);
+}
+
+.evolv-food-row__btn--del:hover {
+  border-color: rgba(239, 68, 68, 0.45);
+  color: #f87171;
+}
+
+.evolv-food-row__btn:active {
+  transform: scale(var(--press-scale));
+}
+
+.evolv-food-row__btn:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+
+@media (max-width: 559px) {
+  .evolv-meal__foods {
+    padding-left: 0;
+  }
+}

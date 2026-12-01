@@ -1,0 +1,158 @@
+.evolv-workout-chart {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding: 0.25rem 0;
+}
+
+.evolv-workout-chart__header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 0.875rem;
+}
+
+.evolv-workout-chart__heading {
+  margin-top: 0.25rem;
+  font-size: 1.2rem;
+  color: var(--text-h);
+}
+
+.evolv-workout-chart__kpis {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.25rem;
+}
+
+.evolv-workout-chart__kpi {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.evolv-workout-chart__total {
+  font-family: var(--mono);
+  font-size: 1.15rem;
+  font-weight: 700;
+  line-height: 1.05;
+  color: var(--accent);
+}
+
+.evolv-workout-chart__peak {
+  font-family: var(--mono);
+  font-size: 1.15rem;
+  font-weight: 700;
+  line-height: 1.05;
+  color: var(--text-h);
+}
+
+.evolv-workout-chart__canvas {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.evolv-workout-chart__svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  background: transparent;
+}
+
+.evolv-workout-chart__grid-line {
+  stroke: var(--border);
+  stroke-width: 1;
+  stroke-dasharray: 2 4;
+}
+
+.evolv-workout-chart__baseline {
+  stroke: var(--border-strong);
+  stroke-width: 1;
+}
+
+.evolv-workout-chart__axis-label,
+.evolv-workout-chart__unit {
+  fill: var(--text-muted);
+  font-family: var(--mono);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.evolv-workout-chart__unit {
+  font-size: 11px;
+}
+
+.evolv-workout-chart__peak-label {
+  fill: var(--accent);
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.evolv-workout-chart__bar {
+  fill: var(--accent);
+  opacity: 0.78;
+  transform-box: fill-box;
+  transform-origin: bottom;
+  animation: evolv-svg-rise var(--dur-page) var(--ease-out) 220ms both;
+  transition: opacity var(--dur-fast) var(--ease-out);
+}
+
+.evolv-workout-chart__bar--peak {
+  opacity: 1;
+}
+
+.evolv-workout-chart__bar-group:hover .evolv-workout-chart__bar {
+  opacity: 1;
+}
+
+.evolv-workout-chart__rest-mark {
+  stroke: var(--border-strong);
+  stroke-width: 2;
+  stroke-linecap: square;
+}
+
+.evolv-workout-chart__rest-label {
+  fill: var(--text-muted);
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+}
+
+.evolv-workout-chart__legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  padding-top: 0.65rem;
+  border-top: 1px solid var(--border);
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.evolv-workout-chart__legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.evolv-workout-chart__swatch {
+  width: 0.7rem;
+  height: 0.7rem;
+  border-radius: 2px;
+}
+
+.evolv-workout-chart__swatch--train {
+  background: var(--accent);
+}
+
+.evolv-workout-chart__swatch--rest {
+  border-bottom: 2px solid var(--border-strong);
+}
+
+.evolv-workout-chart__empty {
+  padding: 1.5rem 0.5rem;
+  text-align: center;
+  font-size: 0.9rem;
+  color: var(--text-muted);
+}

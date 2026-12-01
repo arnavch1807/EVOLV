@@ -1,0 +1,123 @@
+.evolv-nutrition {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1.25rem;
+}
+
+.evolv-nutrition__header {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.evolv-nutrition__calorie-line {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin-top: 0.25rem;
+}
+
+.evolv-nutrition__calorie-value {
+  font-family: var(--mono);
+  font-size: clamp(2rem, 3.2vw, 2.5rem);
+  font-weight: 700;
+  line-height: 1;
+  color: var(--text-h);
+}
+
+.evolv-nutrition__calorie-target {
+  font-family: var(--mono);
+  font-size: 0.92rem;
+  color: var(--text-muted);
+}
+
+.evolv-nutrition__remaining-block {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.evolv-nutrition__remaining-value {
+  font-family: var(--mono);
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: var(--tone-calories);
+}
+
+.evolv-nutrition__calorie-pct {
+  font-family: var(--mono);
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
+.evolv-nutrition__macros {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.875rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--border);
+}
+
+.evolv-nutrition__macro {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.evolv-nutrition__macro-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.5rem;
+}
+
+.evolv-nutrition__macro-pct {
+  font-family: var(--mono);
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+.evolv-nutrition__macro-numbers {
+  display: flex;
+  align-items: baseline;
+  gap: 0.25rem;
+  font-family: var(--mono);
+}
+
+.evolv-nutrition__macro-numbers strong {
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: var(--text-h);
+}
+
+.evolv-nutrition__macro-numbers span {
+  font-size: 0.82rem;
+  color: var(--text-muted);
+}
+
+@media (min-width: 560px) {
+  .evolv-nutrition__header {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: flex-end;
+  }
+
+  .evolv-nutrition__remaining-block {
+    align-items: flex-end;
+    text-align: right;
+  }
+
+  .evolv-nutrition__macros {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1.25rem;
+  }
+}
+
+@media (min-width: 768px) {
+  .evolv-nutrition {
+    padding: 1.5rem;
+  }
+}

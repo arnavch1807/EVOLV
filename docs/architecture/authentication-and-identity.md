@@ -227,3 +227,15 @@ Add authentication columns via a forward-only Alembic migration (`0004_auth_user
 - **Browser & Unit Coverage (`frontend/src/services/__tests__/authClient.test.ts`, `frontend/e2e/browserQa.mjs`)**: Vitest tests for token/CSRF/single-flight refresh/open-redirect safety + Playwright real-browser QA covering registration, session restoration on reload, workout/nutrition/dashboard/progress flows, logout, revoke-all, and 360px–1440px responsiveness.
 
 *Note: Email verification delivery, Google OAuth, and password reset remain deferred to future milestones.*
+
+---
+
+## 14. Multi-User Data Isolation & Security Audit (Milestone 14)
+
+- **Audited Scope**: All 6 user-scoped routers (`workouts`, `nutrition`, `xp`, `dashboard`, `progress`, `migrations`), auth/session endpoints (`/api/v1/auth/*`), `get_current_user` / `get_current_user_and_session`, SQLAlchemy service queries (`_get_owned_workout`, `_get_owned_meal`, `dashboard_service`, `progress_service`, `xp_service`, `migration_service`, `session_service`), and frontend protected routing (`ProtectedRoute`, `App.tsx`, `AuthContext`).
+- **Findings**: Zero client-supplied `user_id` parameters exist in any router or schema; all domain queries filter by `current_user.id`; nested workout/meal mutations walk ownership chains (`404` on cross-user UUIDs); `X-Dev-User-Id` is ignored when a Bearer JWT is present and unconditionally rejected (`401`) in `production`; logging out unmounts `<ProtectedRoute>` children completely before another user can sign in.
+- **Verification**:
+  - `backend/tests/test_multi_user_isolation.py` exercises full User A / User B cross-user IDOR attempts (including `X-Dev-User-Id` spoofing alongside Bearer B) across workouts, exercises, sets, meals, entries, nutrition targets, XP, dashboard, progress, legacy migration status, and auth sessions.
+  - `backend/tests/test_postgres_integration.py::test_postgres_two_user_isolation_and_sessions` verifies two-user isolation and session revocation under PostgreSQL 16 CI.
+  - `frontend/e2e/browserQa.mjs` verifies two simultaneous isolated browser contexts (`Athlete QA` and `Athlete B`) in real Chrome.
+- **Remaining Security Limitations**: Single-process in-memory rate limiter requires Redis backing for multi-worker deployments; email verification (`is_email_verified=False`), password reset, and OAuth remain deferred.

@@ -1,0 +1,68 @@
+.evolv-dashboard {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.evolv-dashboard__telemetry {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+}
+
+.evolv-dashboard__telemetry > :first-child {
+  border-bottom: 1px solid var(--border);
+}
+
+.evolv-dashboard__charts {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2rem;
+}
+
+/* Coordinated dashboard entrance sequence */
+.evolv-dashboard > .evolv-hero {
+  animation: evolv-enter var(--dur-page) var(--ease-out) 40ms both;
+}
+
+.evolv-dashboard > .evolv-dashboard__telemetry {
+  animation: evolv-enter var(--dur-page) var(--ease-out) 110ms both;
+}
+
+.evolv-dashboard__charts > :nth-child(1) {
+  animation: evolv-enter var(--dur-page) var(--ease-out) 180ms both;
+}
+
+.evolv-dashboard__charts > :nth-child(2) {
+  animation: evolv-enter var(--dur-page) var(--ease-out) 230ms both;
+}
+
+.evolv-dashboard > .evolv-activity {
+  animation: evolv-enter var(--dur-page) var(--ease-out) 280ms both;
+}
+
+@media (min-width: 768px) {
+  .evolv-dashboard {
+    gap: 2rem;
+  }
+}
+
+@media (min-width: 1024px) {
+  .evolv-dashboard__telemetry {
+    grid-template-columns: minmax(0, 4fr) minmax(0, 8fr);
+  }
+
+  .evolv-dashboard__telemetry > :first-child {
+    border-bottom: none;
+    border-right: 1px solid var(--border);
+  }
+
+  .evolv-dashboard__charts {
+    grid-template-columns: minmax(0, 6.2fr) minmax(0, 5.8fr);
+    gap: 2.5rem;
+    align-items: start;
+  }
+}

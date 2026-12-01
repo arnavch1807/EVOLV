@@ -720,3 +720,40 @@ def test_postgres_concurrent_duplicate_registration(
         assert len(matches) == 1
 
 
+def test_postgres_two_user_isolation_and_sessions(
+    pg_client: TestClient,
+) -> None:
+    reg_a = pg_client.post(
+        "/api/v1/auth/register",
+        json={"display_name": "PG User A", "email": "pga@evolv.test", "password": "PasswordA!123"},
+    ).json()
+    pg_client.cookies.clear()
+    reg_b = pg_client.post(
+        "/api/v1/auth/register",
+        json={"display_name": "PG User B", "email": "pgb@evolv.test", "password": "PasswordB!123"},
+    ).json()
+
+    headers_a = {"Authorization": f"Bearer {reg_a['access_token']}"}
+    headers_b = {"Authorization": f"Bearer {reg_b['access_token']}"}
+
+    w_a = pg_client.post("/api/v1/workouts", json={"title": "PG A Session"}, headers=headers_a).json()
+    assert pg_client.get(f"/api/v1/workouts/{w_a['id']}", headers=headers_b).status_code == 404
+
+    sessions_a = pg_client.get("/api/v1/auth/sessions", headers=headers_a).json()["items"]
+    assert len(sessions_a) == 1
+    assert pg_client.delete(f"/api/v1/auth/sessions/{sessions_a[0]['id']}", headers=headers_b).status_code == 404
+
+    # Revoking User B's sessions leaves User A's session valid
+    assert (
+        pg_client.post(
+            "/api/v1/auth/sessions/revoke-all",
+            json={"keep_current": False},
+            headers=headers_b,
+        ).status_code
+        == 204
+    )
+    assert pg_client.get("/api/v1/auth/me", headers=headers_b).status_code == 401
+    assert pg_client.get("/api/v1/auth/me", headers=headers_a).status_code == 200
+
+
+
