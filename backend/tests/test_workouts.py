@@ -104,7 +104,7 @@ def test_dev_user_dependency_validation(client: TestClient, db_factory) -> None:
     app.dependency_overrides[get_settings] = lambda: prod_settings
     with TestClient(app) as prod_client:
         resp = prod_client.get("/api/v1/workouts/active", headers=_headers(user_a_id))
-        assert resp.status_code == 501
+        assert resp.status_code == 401
 
 
 def test_start_workout_get_active_and_prevent_duplicate_active(

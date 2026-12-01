@@ -6,7 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import Settings, get_settings
 from app.database import engine
-from app.routers import dashboard, exercises, health, migrations, nutrition, progress, workouts, xp
+from app.routers import auth, dashboard, exercises, health, migrations, nutrition, progress, workouts, xp
 
 API_V1_PREFIX = "/api/v1"
 
@@ -31,12 +31,18 @@ def create_app(settings_override: Settings | None = None) -> FastAPI:
     application.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins_list,
-        allow_credentials=False,
+        allow_credentials=True,
         allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-        allow_headers=["*"],
+        allow_headers=[
+            "Authorization",
+            "Content-Type",
+            "X-Requested-With",
+            "X-Dev-User-Id",
+        ],
     )
 
     application.include_router(health.router, prefix=API_V1_PREFIX)
+    application.include_router(auth.router, prefix=API_V1_PREFIX)
     application.include_router(exercises.router, prefix=API_V1_PREFIX)
     application.include_router(workouts.router, prefix=API_V1_PREFIX)
     application.include_router(nutrition.router, prefix=API_V1_PREFIX)

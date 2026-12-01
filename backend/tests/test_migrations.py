@@ -414,7 +414,7 @@ def test_rollback_on_failure_and_production_guard(
             json=_sample_payload("mig-prod-001"),
             headers=headers,
         )
-        assert prod_resp.status_code == 501
+        assert prod_resp.status_code == 401
 
 
 def test_concurrent_duplicate_migration_commit_returns_idempotent_replay(

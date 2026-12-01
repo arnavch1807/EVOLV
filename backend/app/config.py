@@ -26,6 +26,11 @@ class Settings(BaseSettings):
     AUTH_REFRESH_TOKEN_EXPIRE_DAYS: int = Field(default=30, ge=1, le=90)
     AUTH_COOKIE_NAME: str = Field(default="evolv_refresh", min_length=1)
     AUTH_COOKIE_SECURE: bool | None = Field(default=None)
+    AUTH_RATE_LIMIT_WINDOW_SECONDS: int = Field(default=300, ge=10, le=3600)
+    AUTH_LOGIN_MAX_ATTEMPTS: int = Field(default=10, ge=1, le=200)
+    AUTH_REGISTER_MAX_ATTEMPTS: int = Field(default=5, ge=1, le=200)
+    AUTH_REFRESH_MAX_ATTEMPTS: int = Field(default=30, ge=1, le=500)
+    AUTH_TRUST_PROXY_HEADERS: bool = False
 
     model_config = SettingsConfigDict(
         env_file=".env",

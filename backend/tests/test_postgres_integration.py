@@ -32,8 +32,10 @@ from app.schemas.migration import (
 from app.seeds.exercises import seed_exercises
 from app.services import migration_service, nutrition_service, workout_service
 from app.services.auth import (
+    EmailAlreadyExistsError,
     RefreshReplayDetectedError,
     create_session,
+    register_user,
     rotate_refresh_session,
 )
 from app.services.migration_service import MigrationConflictError
@@ -197,7 +199,7 @@ def test_postgres_config_pool_and_production_dev_header_blocked(pg_engine: Engin
             "/api/v1/workouts/active",
             headers={"X-Dev-User-Id": str(uuid.uuid4())},
         )
-        assert res.status_code == 501
+        assert res.status_code == 401
 
 
 def test_postgres_numeric_precision_timestamps_and_on_delete_set_null(
@@ -680,4 +682,41 @@ def test_postgres_concurrent_refresh_rotation_and_replay_revocation(
         )
         assert len(family_rows) == 2
         assert all(row.revoked_at is not None for row in family_rows)
+
+
+def test_postgres_concurrent_duplicate_registration(
+    pg_db_factory: tuple[sessionmaker[Session], uuid.UUID, uuid.UUID],
+) -> None:
+    TestingSession, _user_a_id, _ = pg_db_factory
+    cfg = Settings(
+        _env_file=None,
+        DATABASE_URL=_get_pg_url(),
+        APP_ENV="test",
+        AUTH_JWT_SECRET="pg-test-jwt-secret-at-least-32-chars",
+    )
+
+    def _try_register(email: str) -> str:
+        with TestingSession() as db:
+            try:
+                register_user(
+                    db,
+                    display_name="Race Athlete",
+                    email=email,
+                    password="StrongPassword!123",
+                    settings=cfg,
+                )
+                return "created"
+            except EmailAlreadyExistsError:
+                return "conflict"
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        outcomes = list(pool.map(_try_register, ["Race@EVOLV.Fit", "race@evolv.fit"]))
+
+    assert sorted(outcomes) == ["conflict", "created"]
+    with TestingSession() as db:
+        matches = list(
+            db.scalars(select(User).where(User.email == "race@evolv.fit")).all()
+        )
+        assert len(matches) == 1
+
 

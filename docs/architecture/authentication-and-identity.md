@@ -213,6 +213,12 @@ Add authentication columns via a forward-only Alembic migration (`0004_auth_user
 - **Verified locally (SQLite)**: All password, JWT, refresh-token, session lifecycle, constraint, and regression checks in `tests/test_auth_foundations.py` and `tests/test_config.py`.
 - **Verified via GitHub Actions PostgreSQL 16 CI**: Migration `0004` upgrade/downgrade, email collision/blank-email checks, `uq_users_email_lower`, and concurrent `FOR UPDATE` refresh rotation/replay tests in `tests/test_postgres_integration.py` (cannot run locally without PostgreSQL).
 
-### Remaining Work (Deferred to Milestones 13C & 13D)
-- **13C**: `/api/v1/auth/*` HTTP endpoints, rate limiting, CSRF header checks, CORS `allow_credentials=True`, and switching `get_current_user` in `app/dependencies.py` to Bearer JWTs.
+### Implemented in Milestone 13C
+- **Auth Endpoints (`backend/app/routers/auth.py`)**: `POST /api/v1/auth/register`, `POST /login`, `POST /refresh`, `POST /logout`, `GET /me`, `GET /sessions`, `DELETE /sessions/{session_id}`, and `POST /sessions/revoke-all`.
+- **Auth Service (`backend/app/services/auth/auth_service.py`)**: Constant-time dummy Argon2id verification on unknown-email login, `last_login_at` tracking, `is_email_verified=False` registration policy, and concurrent duplicate-email `IntegrityError -> 409` handling.
+- **Cookies, CSRF & CORS (`backend/app/routers/auth.py`, `backend/app/main.py`)**: Centralized `HttpOnly; SameSite=Lax; Path=/api/v1/auth` (`Secure` in production) refresh cookie helpers, `X-Requested-With` + exact `urlparse` `(scheme, netloc)` origin check on `/refresh` and `/logout`, and `allow_credentials=True` with explicit `CORS_ORIGINS`.
+- **Identity Enforcement (`backend/app/dependencies.py`)**: `get_current_user_and_session` validates `Authorization: Bearer` JWTs + DB `is_active` / `token_version` / session revocation across all environments, unconditionally rejects `X-Dev-User-Id` with `401` in `production`, and retains explicit `X-Dev-User-Id` fallback only in `development`/`test`.
+- **Rate Limiting (`backend/app/services/auth/rate_limiter.py`)**: Configurable sliding-window limiter (`429` + `Retry-After`) on login (IP + email), register (IP), and refresh (IP), ignoring `X-Forwarded-For` unless `AUTH_TRUST_PROXY_HEADERS=True`. *Limitation:* single-process in-memory store; Redis backing is required for multi-worker horizontal scaling.
+
+### Remaining Work (Deferred to Milestone 13D)
 - **13D**: Frontend auth UI (`LoginPage`, `RegisterPage`, `AuthContext`, single-flight refresh, `ProfilePage` sessions/logout UI).

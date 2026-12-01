@@ -1,5 +1,13 @@
 """Authentication security primitives and foundational session services."""
 
+from app.services.auth.auth_service import (
+    EmailAlreadyExistsError,
+    InactiveAccountError,
+    InvalidCredentialsError,
+    list_active_user_sessions,
+    login_user,
+    register_user,
+)
 from app.services.auth.password_service import (
     hash_password,
     needs_rehash,
@@ -34,8 +42,11 @@ from app.services.auth.token_service import (
 
 __all__ = [
     "AccessTokenClaims",
+    "EmailAlreadyExistsError",
     "ExpiredAccessTokenError",
+    "InactiveAccountError",
     "InvalidAccessTokenError",
+    "InvalidCredentialsError",
     "RefreshReplayDetectedError",
     "SessionExpiredError",
     "SessionNotFoundError",
@@ -49,8 +60,11 @@ __all__ = [
     "hash_password",
     "hash_refresh_token",
     "is_session_active",
+    "list_active_user_sessions",
+    "login_user",
     "needs_rehash",
     "normalize_email",
+    "register_user",
     "revoke_all_user_sessions",
     "revoke_session",
     "rotate_refresh_session",
