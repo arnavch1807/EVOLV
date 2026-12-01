@@ -174,8 +174,16 @@ def test_postgres_numeric_precision_timestamps_and_on_delete_set_null(
         headers=headers,
     )
     assert ex_res.status_code == 201
-    we_id = ex_res.json()["exercises"][0]["id"]
-    set_id = ex_res.json()["exercises"][0]["sets"][0]["id"]
+    we_id = ex_res.json()["id"]
+    assert ex_res.json()["sets"] == []
+
+    set_res = pg_client.post(
+        f"/api/v1/workouts/{workout_id}/exercises/{we_id}/sets",
+        json={"repetitions": 5, "weight": 80.0, "is_completed": False},
+        headers=headers,
+    )
+    assert set_res.status_code == 201
+    set_id = set_res.json()["id"]
 
     upd_res = pg_client.patch(
         f"/api/v1/workouts/{workout_id}/exercises/{we_id}/sets/{set_id}",
@@ -183,7 +191,7 @@ def test_postgres_numeric_precision_timestamps_and_on_delete_set_null(
         headers=headers,
     )
     assert upd_res.status_code == 200
-    assert Decimal(str(upd_res.json()["exercises"][0]["sets"][0]["weight"])) == Decimal("82.55")
+    assert Decimal(str(upd_res.json()["weight"])) == Decimal("82.55")
 
     comp_res = pg_client.post(f"/api/v1/workouts/{workout_id}/complete", headers=headers)
     assert comp_res.status_code == 200
@@ -234,19 +242,14 @@ def test_postgres_transaction_rollback_on_xp_failure(
 
     with TestingSession() as db:
         workout = workout_service.start_workout(db, user_a_id, title="Rollback Session")
-        workout_service.add_exercise_to_workout(
+        we = workout_service.add_exercise_to_workout(
             db, user_a_id, workout.id, exercise_id="chest-push-up"
         )
-        detail = workout_service.get_workout_detail(db, user_a_id, workout.id)
-        we_id = detail.exercises[0].id
-        set_id = detail.exercises[0].sets[0].id
-        workout_service.update_set(
+        workout_service.add_set_to_exercise(
             db,
             user_a_id,
             workout.id,
-            we_id,
-            set_id,
-            fields_set={"is_completed", "repetitions"},
+            we.id,
             repetitions=10,
             weight=None,
             is_completed=True,
@@ -294,19 +297,14 @@ def test_postgres_concurrent_active_workout_and_completion_xp(
         active = workout_service.get_active_workout(db, user_a_id)
         assert active is not None
         workout_id = active.id
-        workout_service.add_exercise_to_workout(
+        we = workout_service.add_exercise_to_workout(
             db, user_a_id, workout_id, exercise_id="chest-push-up"
         )
-        detail = workout_service.get_workout_detail(db, user_a_id, workout_id)
-        we_id = detail.exercises[0].id
-        set_id = detail.exercises[0].sets[0].id
-        workout_service.update_set(
+        workout_service.add_set_to_exercise(
             db,
             user_a_id,
             workout_id,
-            we_id,
-            set_id,
-            fields_set={"is_completed", "repetitions"},
+            we.id,
             repetitions=12,
             weight=None,
             is_completed=True,
@@ -501,15 +499,15 @@ def test_postgres_dashboard_and_progress_timezone_boundaries(
         db.commit()
 
     dash_kolkata = pg_client.get(
-        "/api/v1/dashboard?date=2026-12-01&tz=Asia/Kolkata",
+        "/api/v1/dashboard/summary?date=2026-12-01&tz=Asia/Kolkata",
         headers=headers,
     )
     assert dash_kolkata.status_code == 200
-    assert dash_kolkata.json()["today"]["workouts_completed"] == 1
+    assert dash_kolkata.json()["workout_overview"]["workouts_completed_today"] == 1
 
     prog_kolkata = pg_client.get(
         "/api/v1/progress/workouts?start_date=2026-12-01&end_date=2026-12-01&interval=day&tz=Asia/Kolkata",
         headers=headers,
     )
     assert prog_kolkata.status_code == 200
-    assert prog_kolkata.json()["summary"]["total_volume_kg"] == 1000.0
+    assert Decimal(str(prog_kolkata.json()["total_volume_kg"])) == Decimal("1000.00")
