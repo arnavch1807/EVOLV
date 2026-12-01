@@ -13,11 +13,13 @@ from alembic import command
 from alembic.config import Config
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine, create_engine, inspect, select, text
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.config import Settings
 from app.database import Base, create_db_engine, get_db
 from app.main import create_app
+from app.models.auth import UserSession
 from app.models.nutrition import Meal, MealEntry, NutritionTarget
 from app.models.user import User
 from app.models.workout import Exercise, WorkoutExercise, WorkoutSession, WorkoutSet
@@ -29,6 +31,11 @@ from app.schemas.migration import (
 )
 from app.seeds.exercises import seed_exercises
 from app.services import migration_service, nutrition_service, workout_service
+from app.services.auth import (
+    RefreshReplayDetectedError,
+    create_session,
+    rotate_refresh_session,
+)
 from app.services.migration_service import MigrationConflictError
 from app.services.workout_service import WorkoutConflictError
 
@@ -147,7 +154,13 @@ def test_postgres_migrations_constraints_and_downgrade_roundtrip(pg_engine: Engi
 
 def test_postgres_config_pool_and_production_dev_header_blocked(pg_engine: Engine) -> None:
     assert pg_engine.pool._pre_ping is True
-    prod_app = create_app(Settings(DATABASE_URL=_get_pg_url(), APP_ENV="production"))
+    prod_app = create_app(
+        Settings(
+            DATABASE_URL=_get_pg_url(),
+            APP_ENV="production",
+            AUTH_JWT_SECRET="ci-test-production-jwt-secret-32-chars-min",
+        )
+    )
     with TestClient(prod_app) as prod_client:
         res = prod_client.get(
             "/api/v1/workouts/active",
@@ -511,3 +524,106 @@ def test_postgres_dashboard_and_progress_timezone_boundaries(
     )
     assert prog_kolkata.status_code == 200
     assert Decimal(str(prog_kolkata.json()["total_volume_kg"])) == Decimal("1000.00")
+
+
+def test_postgres_migration_0004_preserves_users_data_and_email_rules(
+    pg_engine: Engine,
+    pg_db_factory: tuple[sessionmaker[Session], uuid.UUID, uuid.UUID],
+) -> None:
+    TestingSession, user_a_id, _ = pg_db_factory
+    cfg = _make_alembic_config(_get_pg_url())
+
+    # Downgrade to 0003, insert legacy workout + mixed-case email, then upgrade to 0004
+    command.downgrade(cfg, "0003_unique_active_workout")
+    try:
+        with TestingSession() as db:
+            db.execute(
+                text("UPDATE users SET email = :email WHERE id = :uid"),
+                {"email": "  Arnav.Preserved@EVOLV.Fit ", "uid": user_a_id},
+            )
+            db.execute(
+                text(
+                    "INSERT INTO workout_sessions (id, user_id, title, status, started_at, completed_at, duration_seconds) "
+                    "VALUES (:wid, :uid, 'Pre-0004 Session', 'completed', now(), now(), 600)"
+                ),
+                {"wid": uuid.uuid4(), "uid": user_a_id},
+            )
+            db.commit()
+
+        command.upgrade(cfg, "head")
+
+        with TestingSession() as db:
+            preserved = db.get(User, user_a_id)
+            assert preserved is not None
+            assert preserved.email == "arnav.preserved@evolv.fit"
+            assert preserved.password_hash is None
+            assert preserved.is_active is True
+            assert preserved.token_version == 1
+            ws_count = db.scalar(
+                select(WorkoutSession).where(WorkoutSession.user_id == user_a_id)
+            )
+            assert ws_count is not None
+
+            # Case-insensitive email uniqueness enforced by uq_users_email_lower
+            db.add(User(display_name="Dup", email="ARNAV.PRESERVED@evolv.fit"))
+            with pytest.raises(IntegrityError):
+                db.commit()
+            db.rollback()
+
+        # Verify collision detection aborts 0004 cleanly
+        command.downgrade(cfg, "0003_unique_active_workout")
+        with TestingSession() as db:
+            dup_id = uuid.uuid4()
+            db.execute(
+                text("INSERT INTO users (id, display_name, email) VALUES (:id, 'Dup2', :email)"),
+                {"id": dup_id, "email": "Arnav.Preserved@EVOLV.FIT"},
+            )
+            db.commit()
+
+        with pytest.raises(RuntimeError, match="duplicate normalized email"):
+            command.upgrade(cfg, "head")
+
+        with TestingSession() as db:
+            db.execute(text("DELETE FROM users WHERE id = :id"), {"id": dup_id})
+            db.commit()
+    finally:
+        command.upgrade(cfg, "head")
+
+
+def test_postgres_concurrent_refresh_rotation_and_replay_revocation(
+    pg_db_factory: tuple[sessionmaker[Session], uuid.UUID, uuid.UUID],
+) -> None:
+    TestingSession, user_a_id, _ = pg_db_factory
+    cfg = Settings(
+        _env_file=None,
+        DATABASE_URL=_get_pg_url(),
+        APP_ENV="test",
+        AUTH_JWT_SECRET="pg-test-jwt-secret-at-least-32-chars",
+    )
+
+    with TestingSession() as db:
+        sess, raw_token = create_session(db, user_id=user_a_id, settings=cfg)
+        family_id = sess.token_family_id
+
+    def _try_rotate() -> str:
+        with TestingSession() as db:
+            try:
+                rotate_refresh_session(db, raw_refresh_token=raw_token, settings=cfg)
+                return "rotated"
+            except RefreshReplayDetectedError:
+                return "replay_detected"
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        outcomes = list(pool.map(lambda _: _try_rotate(), range(2)))
+
+    assert sorted(outcomes) == ["replay_detected", "rotated"]
+
+    with TestingSession() as db:
+        family_rows = list(
+            db.scalars(
+                select(UserSession).where(UserSession.token_family_id == family_id)
+            ).all()
+        )
+        assert len(family_rows) == 2
+        assert all(row.revoked_at is not None for row in family_rows)
+

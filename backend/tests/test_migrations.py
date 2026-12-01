@@ -404,6 +404,7 @@ def test_rollback_on_failure_and_production_guard(
     prod_settings = Settings(
         APP_ENV="production",
         DATABASE_URL="postgresql+psycopg://u:p@localhost:5432/evolv",
+        AUTH_JWT_SECRET="test-production-jwt-secret-32-chars-minimum",
     )
     prod_app = create_app(prod_settings)
     prod_app.dependency_overrides[get_settings] = lambda: prod_settings

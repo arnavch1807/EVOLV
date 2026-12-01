@@ -1,5 +1,6 @@
 """SQLAlchemy domain models for EVOLV."""
 
+from app.models.auth import UserSession
 from app.models.migration import LegacyMigrationRecord
 from app.models.nutrition import Meal, MealEntry, NutritionTarget
 from app.models.user import User
@@ -18,6 +19,7 @@ __all__ = [
     "MealEntry",
     "NutritionTarget",
     "User",
+    "UserSession",
     "WorkoutExercise",
     "WorkoutSession",
     "WorkoutSet",

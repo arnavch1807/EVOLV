@@ -1,0 +1,61 @@
+"""Authentication security primitives and foundational session services."""
+
+from app.services.auth.password_service import (
+    hash_password,
+    needs_rehash,
+    normalize_email,
+    verify_password,
+)
+from app.services.auth.session_service import (
+    RefreshReplayDetectedError,
+    SessionExpiredError,
+    SessionNotFoundError,
+    SessionRevokedError,
+    create_session,
+    find_session_by_token,
+    is_session_active,
+    revoke_all_user_sessions,
+    revoke_session,
+    rotate_refresh_session,
+    touch_session_last_used,
+)
+from app.services.auth.token_service import (
+    AccessTokenClaims,
+    ExpiredAccessTokenError,
+    InvalidAccessTokenError,
+    TokenRevokedError,
+    create_access_token,
+    decode_access_token,
+    generate_refresh_token,
+    hash_refresh_token,
+    validate_access_token_claims_against_db,
+    verify_refresh_token_hash,
+)
+
+__all__ = [
+    "AccessTokenClaims",
+    "ExpiredAccessTokenError",
+    "InvalidAccessTokenError",
+    "RefreshReplayDetectedError",
+    "SessionExpiredError",
+    "SessionNotFoundError",
+    "SessionRevokedError",
+    "TokenRevokedError",
+    "create_access_token",
+    "create_session",
+    "decode_access_token",
+    "find_session_by_token",
+    "generate_refresh_token",
+    "hash_password",
+    "hash_refresh_token",
+    "is_session_active",
+    "needs_rehash",
+    "normalize_email",
+    "revoke_all_user_sessions",
+    "revoke_session",
+    "rotate_refresh_session",
+    "touch_session_last_used",
+    "validate_access_token_claims_against_db",
+    "verify_password",
+    "verify_refresh_token_hash",
+]

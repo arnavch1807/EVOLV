@@ -31,3 +31,27 @@ def test_invalid_database_url_raises_validation_error() -> None:
 def test_invalid_app_env_raises_validation_error() -> None:
     with pytest.raises(ValidationError):
         Settings(_env_file=None, APP_ENV="staging")  # type: ignore[arg-type]
+
+
+def test_production_requires_strong_jwt_secret_and_secure_cookie() -> None:
+    with pytest.raises(ValidationError, match="AUTH_JWT_SECRET"):
+        Settings(_env_file=None, APP_ENV="production")
+
+    with pytest.raises(ValidationError, match="AUTH_JWT_SECRET"):
+        Settings(_env_file=None, APP_ENV="production", AUTH_JWT_SECRET="too-short")
+
+    with pytest.raises(ValidationError, match="AUTH_COOKIE_SECURE"):
+        Settings(
+            _env_file=None,
+            APP_ENV="production",
+            AUTH_JWT_SECRET="a" * 32,
+            AUTH_COOKIE_SECURE=False,
+        )
+
+    prod = Settings(
+        _env_file=None,
+        APP_ENV="production",
+        AUTH_JWT_SECRET="strong-production-secret-32-chars-min",
+    )
+    assert prod.cookie_secure_flag is True
+    assert prod.jwt_signing_key == "strong-production-secret-32-chars-min"
