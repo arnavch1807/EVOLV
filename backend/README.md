@@ -184,3 +184,64 @@ Retrieve one exercise (`GET /api/v1/exercises/chest-push-up`):
 - `404 Not Found`: Unknown `exercise_id` (`{"detail": "Exercise '<id>' was not found."}`).
 - `422 Unprocessable Entity`: Invalid `muscle_group`, `limit`, or `offset` query parameter.
 - `503 Service Unavailable`: Database error (`{"detail": "Database is currently unavailable."}` — no SQL or credentials exposed).
+
+## Workout Management REST API
+
+The Workout Management API (`/api/v1/workouts`) provides database-backed session tracking, exercise snapshots, set-level logging, completion validation, cancellation, and paginated history.
+
+### Development Ownership Header (`X-Dev-User-Id`)
+
+Authentication is not implemented yet. In `development` and `test` environments, every `/api/v1/workouts` request must include an explicit `X-Dev-User-Id: <user-uuid>` header identifying an existing `users` record. Production mode rejects unauthenticated requests with `501 Not Implemented` rather than exposing a shared default user. All queries enforce `user_id` ownership and return `404` for inaccessible IDs.
+
+### Workout State Lifecycle & Completion Rules
+
+- `active` → `completed` (via `POST /api/v1/workouts/{workout_id}/complete`) or `cancelled` (via `POST /api/v1/workouts/{workout_id}/cancel`).
+- Only **one** `active` session per user is permitted at a time (`409 Conflict` otherwise).
+- `completed` and `cancelled` sessions are immutable (`409 Conflict` on edits or repeated completion/cancellation).
+- Completion requires: at least 1 exercise, at least 1 completed set (`is_completed=true`), and `repetitions >= 1` on every completed set (`400 Bad Request` otherwise).
+
+### Endpoints
+
+- `POST /api/v1/workouts` — Start a new active workout (`201 Created`)
+- `GET /api/v1/workouts/active` — Get the current active workout or `{"active_workout": null}` (`200 OK`)
+- `GET /api/v1/workouts` — Paginated completed workout history ordered newest-first (`limit`, `offset`, optional `start_date`, `end_date`) (`200 OK`)
+- `GET /api/v1/workouts/{workout_id}` — Get full workout details with ordered exercises and sets (`200 OK`)
+- `POST /api/v1/workouts/{workout_id}/exercises` — Add a catalogue exercise to an active workout (`201 Created`)
+- `DELETE /api/v1/workouts/{workout_id}/exercises/{workout_exercise_id}` — Remove an exercise and re-index positions (`204 No Content`)
+- `POST /api/v1/workouts/{workout_id}/exercises/{workout_exercise_id}/sets` — Append a set (`weight: null` supported for bodyweight) (`201 Created`)
+- `PATCH /api/v1/workouts/{workout_id}/exercises/{workout_exercise_id}/sets/{set_id}` — Partially update repetitions, weight, or completion (`200 OK`)
+- `DELETE /api/v1/workouts/{workout_id}/exercises/{workout_exercise_id}/sets/{set_id}` — Delete a set and renumber remaining sets (`204 No Content`)
+- `POST /api/v1/workouts/{workout_id}/complete` — Validate and complete an active workout (`200 OK`)
+- `POST /api/v1/workouts/{workout_id}/cancel` — Cancel an active workout (`200 OK`)
+
+### Example Windows PowerShell Requests
+
+```powershell
+$headers = @{ "X-Dev-User-Id" = "<your-user-uuid>" }
+
+# Start a workout
+Invoke-RestMethod -Method Post -Uri "http://localhost:8000/api/v1/workouts" `
+  -Headers $headers -ContentType "application/json" `
+  -Body '{"title": "Push Day"}'
+
+# Add an exercise
+Invoke-RestMethod -Method Post -Uri "http://localhost:8000/api/v1/workouts/<workout_id>/exercises" `
+  -Headers $headers -ContentType "application/json" `
+  -Body '{"exercise_id": "chest-barbell-bench"}'
+
+# Add a set
+Invoke-RestMethod -Method Post -Uri "http://localhost:8000/api/v1/workouts/<workout_id>/exercises/<workout_exercise_id>/sets" `
+  -Headers $headers -ContentType "application/json" `
+  -Body '{"repetitions": 10, "weight": 80.0, "is_completed": true}'
+```
+
+### Error Responses & PostgreSQL Status
+
+- `400`: Business validation failure (e.g., completing with 0 exercises/sets) or invalid header UUID / date range.
+- `401`: Missing or unknown `X-Dev-User-Id` in development mode.
+- `404`: Missing or unowned workout, workout exercise, set, or catalogue exercise.
+- `409`: State conflict (second active workout, duplicate exercise in workout, mutating completed/cancelled workout).
+- `422`: Request body or query parameter schema validation failure.
+- `503`: Database unavailable (safe error message, transaction rolled back).
+
+**PostgreSQL Verification Status**: PostgreSQL is not installed or running in the current Windows development environment (`C:\Program Files\PostgreSQL` absent, `psql` unavailable, port `5432` closed). All automated backend tests currently verify behavior against SQLite (`StaticPool` + `PRAGMA foreign_keys=ON`) and Alembic offline PostgreSQL DDL (`--sql`). Live PostgreSQL execution should be run once PostgreSQL is installed locally.
