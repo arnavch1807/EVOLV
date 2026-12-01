@@ -22,6 +22,7 @@ from app.services.auth import (
     RefreshReplayDetectedError,
     SessionExpiredError,
     SessionNotFoundError,
+    SessionRevokedError,
     TokenRevokedError,
     create_access_token,
     create_session,
@@ -144,6 +145,21 @@ def test_access_token_creation_validation_and_rejection() -> None:
     unsigned = jwt.encode({"sub": str(user_id)}, key="", algorithm="none")
     with pytest.raises(InvalidAccessTokenError):
         decode_access_token(unsigned, settings=cfg)
+
+    # Missing required claims rejected
+    incomplete = jwt.encode(
+        {
+            "sub": str(user_id),
+            "iss": cfg.AUTH_JWT_ISSUER,
+            "aud": cfg.AUTH_JWT_AUDIENCE,
+            "iat": 1_700_000_000,
+            "exp": 9_999_999_999,
+        },
+        cfg.jwt_signing_key,
+        algorithm=cfg.AUTH_JWT_ALGORITHM,
+    )
+    with pytest.raises(InvalidAccessTokenError):
+        decode_access_token(incomplete, settings=cfg)
 
 
 def test_refresh_token_generation_and_hashing() -> None:
@@ -280,3 +296,65 @@ def test_session_constraints_and_user_cascade_delete(db_session: Session) -> Non
     db_session.commit()
     remaining = list(db_session.scalars(select(UserSession)).all())
     assert remaining == []
+
+
+def test_user_email_constraints_and_inactive_user_token_rejection(
+    db_session: Session,
+) -> None:
+    cfg = _test_settings()
+    u_null_1 = User(display_name="Legacy 1", email=None)
+    u_null_2 = User(display_name="Legacy 2", email=None)
+    u_one = User(display_name="One", email="Arnav@EVOLV.Fit")
+    db_session.add_all([u_null_1, u_null_2, u_one])
+    db_session.commit()
+
+    # Case-insensitive duplicate email rejected
+    db_session.add(User(display_name="Dup", email="arnav@evolv.fit"))
+    with pytest.raises(IntegrityError):
+        db_session.commit()
+    db_session.rollback()
+
+    # Blank / whitespace-only email rejected
+    db_session.add(User(display_name="Blank", email="   "))
+    with pytest.raises(IntegrityError):
+        db_session.commit()
+    db_session.rollback()
+
+    # Inactive user rejected by both JWT DB validation and refresh rotation
+    sess, raw = create_session(db_session, user_id=u_one.id, settings=cfg)
+    tok, _ = create_access_token(
+        user_id=u_one.id,
+        session_id=sess.id,
+        token_version=u_one.token_version,
+        settings=cfg,
+    )
+    claims = decode_access_token(tok, settings=cfg)
+    u_one.is_active = False
+    db_session.commit()
+
+    with pytest.raises(TokenRevokedError):
+        validate_access_token_claims_against_db(db_session, claims)
+
+    with pytest.raises(SessionRevokedError):
+        rotate_refresh_session(db_session, raw_refresh_token=raw, settings=cfg)
+
+    # Expired session rejected by JWT DB validation even with valid JWT exp
+    u_one.is_active = True
+    db_session.commit()
+    exp_sess, _ = create_session(
+        db_session,
+        user_id=u_one.id,
+        settings=cfg,
+        expires_delta=timedelta(seconds=-5),
+    )
+    exp_claims = decode_access_token(
+        create_access_token(
+            user_id=u_one.id,
+            session_id=exp_sess.id,
+            token_version=u_one.token_version,
+            settings=cfg,
+        )[0],
+        settings=cfg,
+    )
+    with pytest.raises(TokenRevokedError):
+        validate_access_token_claims_against_db(db_session, exp_claims)

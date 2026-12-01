@@ -570,13 +570,13 @@ def test_postgres_migration_0004_preserves_users_data_and_email_rules(
                 db.commit()
             db.rollback()
 
-        # Verify collision detection aborts 0004 cleanly
+        # Verify whitespace collision and blank email detection abort 0004 cleanly
         command.downgrade(cfg, "0003_unique_active_workout")
         with TestingSession() as db:
             dup_id = uuid.uuid4()
             db.execute(
                 text("INSERT INTO users (id, display_name, email) VALUES (:id, 'Dup2', :email)"),
-                {"id": dup_id, "email": "Arnav.Preserved@EVOLV.FIT"},
+                {"id": dup_id, "email": " arnav.preserved@evolv.fit "},
             )
             db.commit()
 
@@ -585,9 +585,32 @@ def test_postgres_migration_0004_preserves_users_data_and_email_rules(
 
         with TestingSession() as db:
             db.execute(text("DELETE FROM users WHERE id = :id"), {"id": dup_id})
+            blank_id = uuid.uuid4()
+            db.execute(
+                text("INSERT INTO users (id, display_name, email) VALUES (:id, 'Blank', '   ')"),
+                {"id": blank_id},
+            )
+            db.commit()
+
+        with pytest.raises(RuntimeError, match="empty or whitespace-only"):
+            command.upgrade(cfg, "head")
+
+        with TestingSession() as db:
+            db.execute(text("DELETE FROM users WHERE id = :id"), {"id": blank_id})
+            null_id = uuid.uuid4()
+            db.execute(
+                text("INSERT INTO users (id, display_name, email) VALUES (:id, 'LegacyNull', NULL)"),
+                {"id": null_id},
+            )
             db.commit()
     finally:
         command.upgrade(cfg, "head")
+
+    with TestingSession() as db:
+        null_user = db.get(User, null_id)
+        assert null_user is not None
+        assert null_user.email is None
+        assert null_user.password_hash is None
 
 
 def test_postgres_concurrent_refresh_rotation_and_replay_revocation(

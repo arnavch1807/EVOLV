@@ -201,6 +201,12 @@ def rotate_refresh_session(
         db.commit()
         raise SessionExpiredError("Refresh session has expired.")
 
+    user = db.get(User, current.user_id)
+    if user is None or not user.is_active:
+        current.revoked_at = now
+        db.commit()
+        raise SessionRevokedError("User account is inactive.")
+
     new_raw_token, new_hash = generate_refresh_token()
     ttl = timedelta(days=cfg.AUTH_REFRESH_TOKEN_EXPIRE_DAYS)
     new_session = UserSession(

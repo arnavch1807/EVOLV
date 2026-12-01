@@ -33,6 +33,10 @@ class User(TimestampMixin, Base):
     __tablename__ = "users"
     __table_args__ = (
         CheckConstraint("token_version >= 1", name="ck_users_token_version_positive"),
+        CheckConstraint(
+            "email IS NULL OR length(trim(email)) > 0",
+            name="ck_users_email_non_blank",
+        ),
         Index(
             "uq_users_email_lower",
             func.lower(text("email")),

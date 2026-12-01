@@ -203,11 +203,16 @@ Add authentication columns via a forward-only Alembic migration (`0004_auth_user
 ## 13. Implementation Status (Milestone 13B Complete)
 
 ### Implemented in Milestone 13B
-- **Migration `0004_auth_users_and_sessions`**: Adds `password_hash`, `auth_provider`, `is_active`, `is_email_verified`, `token_version`, `last_login_at`, `ck_users_token_version_positive`, and `uq_users_email_lower` on `users` (with online duplicate-email collision detection and lowercase normalization preserving all existing UUIDs), plus `user_sessions`.
-- **Password Service (`app/services/auth/password_service.py`)**: Argon2id (`time_cost=3`, `memory_cost=65536` KiB, `parallelism=4`, `hash_len=32`, `salt_len=16`), `normalize_email`, `needs_rehash`, safe malformed-hash handling.
-- **Token Service (`app/services/auth/token_service.py`)**: Pinned `HS256` JWTs (`sub`, `sid`, `ver`, `iss`, `aud`, `iat`, `exp`, `jti`, 15-minute default TTL), `validate_access_token_claims_against_db` (enforcing `is_active`, `token_version`, and active `UserSession`), and 256-bit `secrets.token_urlsafe(32)` + SHA-256 refresh tokens.
-- **Session Service (`app/services/auth/session_service.py`)**: `create_session`, `find_session_by_token`, `is_session_active`, `touch_session_last_used`, `revoke_session`, `revoke_all_user_sessions` (bumping `token_version`), and `rotate_refresh_session` (`SELECT ... FOR UPDATE` + `token_family_id` replay revocation).
-- **Security Config (`app/config.py`)**: Production startup validation requiring `AUTH_JWT_SECRET` (>= 32 chars, no dev fallback) and disallowing `AUTH_COOKIE_SECURE=False`.
+- **Migration `0004_auth_users_and_sessions`** (`backend/alembic/versions/0004_auth_users_and_sessions.py`): Adds `password_hash`, `auth_provider`, `is_active`, `is_email_verified`, `token_version`, `last_login_at`, `ck_users_token_version_positive`, `ck_users_email_non_blank`, and `uq_users_email_lower` on `users`, plus `user_sessions`. Online upgrade aborts with `RuntimeError` if empty/whitespace-only emails or case/whitespace-colliding emails exist; otherwise it normalizes existing non-null emails via `LOWER(BTRIM(email))` while preserving all existing UUIDs and NULL emails. *Downgrade limitation:* email whitespace trimming/lowercasing is not reversed on downgrade.
+- **Password Service (`backend/app/services/auth/password_service.py`)**: Argon2id (`time_cost=3`, `memory_cost=65536` KiB, `parallelism=4`, `hash_len=32`, `salt_len=16`), `normalize_email`, `needs_rehash`, safe malformed/null hash handling.
+- **Token Service (`backend/app/services/auth/token_service.py`)**: Pinned `HS256` JWTs (`sub`, `sid`, `ver`, `iss`, `aud`, `iat`, `exp`, `jti`, 15-minute default TTL), `validate_access_token_claims_against_db` (enforcing `is_active`, `token_version`, unrevoked/unreplaced/unexpired `UserSession`), and 256-bit `secrets.token_urlsafe(32)` + SHA-256 refresh tokens.
+- **Session Service (`backend/app/services/auth/session_service.py`)**: `create_session`, `find_session_by_token`, `is_session_active`, `touch_session_last_used`, `revoke_session`, `revoke_all_user_sessions` (bumping `token_version`), and `rotate_refresh_session` (`SELECT ... FOR UPDATE`, active-user check, and `token_family_id` revocation on replay).
+- **Security Config (`backend/app/config.py`)**: Production startup validation requiring `AUTH_JWT_SECRET` (>= 32 chars, no dev fallback) and disallowing `AUTH_COOKIE_SECURE=False`. Symmetric `HS256` signing assumes single-key rotation by secret update (rolling key-ID `kid` support is deferred).
 
-### Remaining Work (Milestones 13C & 13D)
-- `/api/v1/auth/*` HTTP endpoints, rate limiting, CSRF header checks, CORS `allow_credentials=True`, switching `get_current_user` in `app/dependencies.py` to Bearer JWTs, and frontend auth UI (`LoginPage`, `RegisterPage`, `AuthContext`, single-flight refresh).
+### Verification Boundary
+- **Verified locally (SQLite)**: All password, JWT, refresh-token, session lifecycle, constraint, and regression checks in `tests/test_auth_foundations.py` and `tests/test_config.py`.
+- **Verified via GitHub Actions PostgreSQL 16 CI**: Migration `0004` upgrade/downgrade, email collision/blank-email checks, `uq_users_email_lower`, and concurrent `FOR UPDATE` refresh rotation/replay tests in `tests/test_postgres_integration.py` (cannot run locally without PostgreSQL).
+
+### Remaining Work (Deferred to Milestones 13C & 13D)
+- **13C**: `/api/v1/auth/*` HTTP endpoints, rate limiting, CSRF header checks, CORS `allow_credentials=True`, and switching `get_current_user` in `app/dependencies.py` to Bearer JWTs.
+- **13D**: Frontend auth UI (`LoginPage`, `RegisterPage`, `AuthContext`, single-flight refresh, `ProfilePage` sessions/logout UI).

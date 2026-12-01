@@ -19,9 +19,27 @@ depends_on: str | Sequence[str] | None = None
 
 
 def upgrade() -> None:
-    """Safely add auth fields to users and create user_sessions."""
+    """
+    Safely add auth fields to users and create user_sessions.
+
+    Note on downgrade: normalizing existing non-null email addresses (trimming
+    surrounding whitespace and lowercasing) is not reversed on downgrade because
+    prior capitalization/whitespace formatting is not retained.
+    """
     if not context.is_offline_mode():
         conn = op.get_bind()
+        blank_emails = conn.execute(
+            sa.text(
+                "SELECT COUNT(*) FROM users "
+                "WHERE email IS NOT NULL AND BTRIM(email) = ''"
+            )
+        ).scalar()
+        if blank_emails:
+            raise RuntimeError(
+                "Migration aborted: empty or whitespace-only email addresses exist in users. "
+                "Set them to NULL or valid emails before applying 0004."
+            )
+
         duplicates = conn.execute(
             sa.text(
                 "SELECT LOWER(BTRIM(email)) AS norm_email, COUNT(*) AS cnt "
@@ -90,6 +108,11 @@ def upgrade() -> None:
         "users",
         "token_version >= 1",
     )
+    op.create_check_constraint(
+        "ck_users_email_non_blank",
+        "users",
+        "email IS NULL OR length(trim(email)) > 0",
+    )
     op.create_index(
         "uq_users_email_lower",
         "users",
@@ -144,6 +167,7 @@ def downgrade() -> None:
     op.drop_table("user_sessions")
 
     op.drop_index("uq_users_email_lower", table_name="users")
+    op.drop_constraint("ck_users_email_non_blank", "users", type_="check")
     op.drop_constraint("ck_users_token_version_positive", "users", type_="check")
     op.drop_column("users", "last_login_at")
     op.drop_column("users", "token_version")
