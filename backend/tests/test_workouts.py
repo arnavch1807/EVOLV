@@ -99,6 +99,8 @@ def test_dev_user_dependency_validation(client: TestClient, db_factory) -> None:
         APP_ENV="production",
         DATABASE_URL="postgresql+psycopg://u:p@localhost:5432/evolv",
         AUTH_JWT_SECRET="test-production-jwt-secret-32-chars-minimum",
+        RATE_LIMIT_BACKEND="redis",
+        REDIS_URL="redis://localhost:6379/0",
     )
     app = create_app(prod_settings)
     app.dependency_overrides[get_settings] = lambda: prod_settings

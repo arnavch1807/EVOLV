@@ -1,4 +1,4 @@
-name: Backend CI
+name: EVOLV CI
 
 on:
   push:
@@ -10,7 +10,7 @@ on:
 
 jobs:
   backend-verification:
-    name: SQLite & PostgreSQL 16 Verification
+    name: Backend SQLite, PostgreSQL 16 & Redis 7
     runs-on: ubuntu-latest
 
     services:
@@ -24,6 +24,15 @@ jobs:
           - 5432:5432
         options: >-
           --health-cmd="pg_isready -U evolv_test -d evolv_test"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd="redis-cli ping"
           --health-interval=5s
           --health-timeout=5s
           --health-retries=10
@@ -52,7 +61,7 @@ jobs:
       - name: Verify Alembic offline PostgreSQL DDL
         run: alembic upgrade head --sql > /dev/null
 
-      - name: Run SQLite regression suite
+      - name: Run SQLite & unit regression suite
         run: pytest -v -m "not postgres"
 
       - name: Apply Alembic migrations to PostgreSQL 16
@@ -60,8 +69,60 @@ jobs:
           DATABASE_URL: postgresql+psycopg://evolv_test:evolv_test_password@localhost:5432/evolv_test
         run: alembic upgrade head
 
-      - name: Run PostgreSQL 16 integration, concurrency, and analytics suite
+      - name: Run PostgreSQL 16 & Redis 7 integration suite
         env:
           DATABASE_URL: postgresql+psycopg://evolv_test:evolv_test_password@localhost:5432/evolv_test
           EVOLV_PG_TEST_URL: postgresql+psycopg://evolv_test:evolv_test_password@localhost:5432/evolv_test
+          EVOLV_REDIS_TEST_URL: redis://localhost:6379/0
         run: pytest -v -m postgres
+
+  frontend-verification:
+    name: Frontend Test, Lint & Production Build
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: frontend
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Run Vitest suite
+        run: npm test
+
+      - name: Run Oxlint
+        run: npm run lint
+
+      - name: Build production bundle
+        env:
+          VITE_API_BASE_URL: https://api.evolv.example/api/v1
+        run: npm run build
+
+  container-verification:
+    name: Production Container Build Verification
+    runs-on: ubuntu-latest
+    needs: [backend-verification, frontend-verification]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build backend production image
+        run: docker build -t evolv-backend:ci-check ./backend
+
+      - name: Build frontend production image
+        run: >-
+          docker build
+          --build-arg VITE_API_BASE_URL=https://api.evolv.example/api/v1
+          -t evolv-frontend:ci-check ./frontend

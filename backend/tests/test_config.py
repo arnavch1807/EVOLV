@@ -35,23 +35,39 @@ def test_invalid_app_env_raises_validation_error() -> None:
 
 def test_production_requires_strong_jwt_secret_and_secure_cookie() -> None:
     with pytest.raises(ValidationError, match="AUTH_JWT_SECRET"):
-        Settings(_env_file=None, APP_ENV="production")
+        Settings(
+            _env_file=None,
+            APP_ENV="production",
+            DATABASE_URL="postgresql+psycopg://u:p@db.evolv.example:5432/evolv",
+        )
 
     with pytest.raises(ValidationError, match="AUTH_JWT_SECRET"):
-        Settings(_env_file=None, APP_ENV="production", AUTH_JWT_SECRET="too-short")
+        Settings(
+            _env_file=None,
+            APP_ENV="production",
+            DATABASE_URL="postgresql+psycopg://u:p@db.evolv.example:5432/evolv",
+            AUTH_JWT_SECRET="too-short",
+        )
 
     with pytest.raises(ValidationError, match="AUTH_COOKIE_SECURE"):
         Settings(
             _env_file=None,
             APP_ENV="production",
+            DATABASE_URL="postgresql+psycopg://u:p@db.evolv.example:5432/evolv",
             AUTH_JWT_SECRET="a" * 32,
             AUTH_COOKIE_SECURE=False,
+            RATE_LIMIT_BACKEND="redis",
+            REDIS_URL="redis://redis.evolv.example:6379/0",
         )
 
     prod = Settings(
         _env_file=None,
         APP_ENV="production",
+        DATABASE_URL="postgresql+psycopg://u:p@db.evolv.example:5432/evolv",
+        CORS_ORIGINS="https://app.evolv.example",
         AUTH_JWT_SECRET="strong-production-secret-32-chars-min",
+        RATE_LIMIT_BACKEND="redis",
+        REDIS_URL="redis://redis.evolv.example:6379/0",
     )
     assert prod.cookie_secure_flag is True
     assert prod.jwt_signing_key == "strong-production-secret-32-chars-min"

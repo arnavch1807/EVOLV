@@ -191,6 +191,8 @@ def test_postgres_config_pool_and_production_dev_header_blocked(pg_engine: Engin
         DATABASE_URL=_get_pg_url(),
         APP_ENV="production",
         AUTH_JWT_SECRET="ci-test-production-jwt-secret-32-chars-min",
+        RATE_LIMIT_BACKEND="redis",
+        REDIS_URL="redis://localhost:6379/0",
     )
     prod_app = create_app(prod_settings)
     prod_app.dependency_overrides[get_settings] = lambda: prod_settings
@@ -754,6 +756,36 @@ def test_postgres_two_user_isolation_and_sessions(
     )
     assert pg_client.get("/api/v1/auth/me", headers=headers_b).status_code == 401
     assert pg_client.get("/api/v1/auth/me", headers=headers_a).status_code == 200
+
+
+def test_redis_atomic_sliding_window_concurrency() -> None:
+    redis_url = os.environ.get("EVOLV_REDIS_TEST_URL", "").strip()
+    if not redis_url:
+        if IN_CI:
+            pytest.fail("EVOLV_REDIS_TEST_URL must be configured when running in CI.")
+        pytest.skip("EVOLV_REDIS_TEST_URL is not set; skipping live Redis test.")
+
+    from fastapi import HTTPException
+    from app.services.auth.rate_limiter import RedisSlidingWindowRateLimiter
+
+    limiter = RedisSlidingWindowRateLimiter(redis_url, fail_closed=True)
+    limiter.reset()
+    try:
+        def _attempt() -> int:
+            try:
+                limiter.check("ci:concurrent:login", max_attempts=4, window_seconds=60)
+                return 200
+            except HTTPException as exc:
+                return exc.status_code
+
+        with ThreadPoolExecutor(max_workers=10) as pool:
+            statuses = list(pool.map(lambda _: _attempt(), range(10)))
+
+        assert statuses.count(200) == 4
+        assert statuses.count(429) == 6
+    finally:
+        limiter.reset()
+
 
 
 

@@ -331,8 +331,11 @@ def test_bearer_identity_beats_dev_header_and_isolates_user_data(auth_client) ->
     prod_cfg = Settings(
         _env_file=None,
         APP_ENV="production",
+        DATABASE_URL="postgresql+psycopg://u:p@db.evolv.example:5432/evolv",
         CORS_ORIGINS="http://localhost:5173",
         AUTH_JWT_SECRET=_cfg.jwt_signing_key,
+        RATE_LIMIT_BACKEND="redis",
+        REDIS_URL="redis://localhost:6379/0",
     )
     prod_app = create_app(prod_cfg)
 

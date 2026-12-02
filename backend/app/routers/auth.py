@@ -38,7 +38,7 @@ from app.services.auth import (
     revoke_session,
     rotate_refresh_session,
 )
-from app.services.auth.rate_limiter import auth_rate_limiter, extract_client_ip
+from app.services.auth.rate_limiter import extract_client_ip, get_rate_limiter
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -51,9 +51,10 @@ def _set_refresh_cookie(response: Response, raw_token: str, settings: Settings) 
         value=raw_token,
         max_age=settings.AUTH_REFRESH_TOKEN_EXPIRE_DAYS * 86400,
         path=AUTH_COOKIE_PATH,
+        domain=settings.AUTH_COOKIE_DOMAIN,
         httponly=True,
         secure=settings.cookie_secure_flag,
-        samesite="lax",
+        samesite=settings.AUTH_COOKIE_SAMESITE,
     )
 
 
@@ -61,9 +62,10 @@ def _clear_refresh_cookie(response: Response, settings: Settings) -> None:
     response.delete_cookie(
         key=settings.AUTH_COOKIE_NAME,
         path=AUTH_COOKIE_PATH,
+        domain=settings.AUTH_COOKIE_DOMAIN,
         httponly=True,
         secure=settings.cookie_secure_flag,
-        samesite="lax",
+        samesite=settings.AUTH_COOKIE_SAMESITE,
     )
 
 
@@ -118,7 +120,8 @@ def register(
     settings: Settings = Depends(get_settings),
 ) -> AuthTokenResponse:
     client_ip = extract_client_ip(request, settings)
-    auth_rate_limiter.check(
+    limiter = get_rate_limiter(settings)
+    limiter.check(
         f"register:ip:{client_ip}",
         max_attempts=settings.AUTH_REGISTER_MAX_ATTEMPTS,
         window_seconds=settings.AUTH_RATE_LIMIT_WINDOW_SECONDS,
@@ -167,12 +170,13 @@ def login(
     settings: Settings = Depends(get_settings),
 ) -> AuthTokenResponse:
     client_ip = extract_client_ip(request, settings)
-    auth_rate_limiter.check(
+    limiter = get_rate_limiter(settings)
+    limiter.check(
         f"login:ip:{client_ip}",
         max_attempts=settings.AUTH_LOGIN_MAX_ATTEMPTS,
         window_seconds=settings.AUTH_RATE_LIMIT_WINDOW_SECONDS,
     )
-    auth_rate_limiter.check(
+    limiter.check(
         f"login:email:{payload.email}",
         max_attempts=settings.AUTH_LOGIN_MAX_ATTEMPTS,
         window_seconds=settings.AUTH_RATE_LIMIT_WINDOW_SECONDS,
@@ -225,7 +229,8 @@ def refresh(
     settings: Settings = Depends(get_settings),
 ) -> AuthTokenResponse:
     client_ip = extract_client_ip(request, settings)
-    auth_rate_limiter.check(
+    limiter = get_rate_limiter(settings)
+    limiter.check(
         f"refresh:ip:{client_ip}",
         max_attempts=settings.AUTH_REFRESH_MAX_ATTEMPTS,
         window_seconds=settings.AUTH_RATE_LIMIT_WINDOW_SECONDS,
