@@ -35,3 +35,28 @@ export async function fetchExercises(
     isBodyweight: item.is_bodyweight,
   }))
 }
+
+export async function createExercise(
+  payload: {
+    name: string
+    muscleGroup: MuscleGroup
+    isBodyweight: boolean
+  },
+  signal?: AbortSignal
+): Promise<ExerciseDefinition> {
+  const item = await apiRequest<BackendExerciseDto>('/exercises', {
+    method: 'POST',
+    body: {
+      name: payload.name,
+      muscle_group: payload.muscleGroup,
+      is_bodyweight: payload.isBodyweight,
+    },
+    signal,
+  })
+  return {
+    id: item.id,
+    name: item.name,
+    muscleGroup: item.muscle_group,
+    isBodyweight: item.is_bodyweight,
+  }
+}

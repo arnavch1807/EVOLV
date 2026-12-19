@@ -4,16 +4,16 @@
   align-items: center;
   justify-content: center;
   padding: 24px 16px;
-  background:
-    radial-gradient(640px 360px at 50% 0%, rgba(183, 243, 107, 0.06), transparent 70%),
-    var(--bg);
+  background: transparent;
 }
 
 .evolv-auth-card {
   width: 100%;
   max-width: 420px;
   background: var(--surface);
-  border: 1px solid var(--border);
+  backdrop-filter: blur(12px);
+  border: 1px solid var(--border-strong);
+  border-top: 3px solid var(--accent);
   border-radius: var(--radius-lg);
   padding: 28px 24px;
   box-shadow: var(--shadow);
@@ -35,17 +35,20 @@
 }
 
 .evolv-auth-brand__name {
-  font-size: 0.9rem;
-  font-weight: 700;
+  font-family: var(--heading);
+  font-size: 1.35rem;
+  font-weight: 800;
   letter-spacing: 0.14em;
   color: var(--text-h);
 }
 
 .evolv-auth-card__title {
   margin: 0 0 6px;
-  font-size: 1.5rem;
-  font-weight: 700;
-  letter-spacing: -0.02em;
+  font-family: var(--heading);
+  font-size: 2rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
   color: var(--text-h);
 }
 

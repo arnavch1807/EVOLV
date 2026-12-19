@@ -5,26 +5,26 @@
   justify-content: space-between;
   gap: 0.75rem;
   padding: 0.875rem 1.125rem;
-  border-radius: 12px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  background: rgba(20, 22, 26, 0.92);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: var(--surface);
   margin-bottom: 1rem;
 }
 
 .evolv-api-banner--error {
-  border-color: rgba(248, 113, 113, 0.35);
-  background: rgba(38, 18, 22, 0.9);
+  border-color: rgba(239, 68, 68, 0.45);
+  background: rgba(38, 18, 22, 0.92);
 }
 
 .evolv-api-banner--info {
-  border-color: rgba(183, 243, 107, 0.28);
+  border-color: var(--accent-border);
 }
 
 .evolv-api-banner__message {
   margin: 0;
-  font-size: 0.9rem;
+  font-size: 0.92rem;
   line-height: 1.4;
-  color: rgba(255, 255, 255, 0.9);
+  color: var(--text-h);
 }
 
 .evolv-api-banner__actions {
@@ -34,17 +34,24 @@
 }
 
 .evolv-api-banner__btn {
-  padding: 0.45rem 0.85rem;
-  border-radius: 8px;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  background: transparent;
-  color: rgba(255, 255, 255, 0.88);
-  font-size: 0.82rem;
+  padding: 0.45rem 0.9rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+  background: var(--surface-elevated);
+  color: var(--text);
+  font-size: 0.84rem;
   font-weight: 600;
   cursor: pointer;
+  transition: border-color var(--dur-fast) var(--ease-standard), color var(--dur-fast) var(--ease-standard);
+}
+
+.evolv-api-banner__btn:hover {
+  border-color: var(--accent);
+  color: var(--text-h);
 }
 
 .evolv-api-banner__btn--primary {
-  border-color: rgba(183, 243, 107, 0.5);
-  color: #b7f36b;
+  border-color: var(--accent);
+  background: var(--accent-bg);
+  color: var(--accent);
 }

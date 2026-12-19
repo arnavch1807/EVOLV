@@ -213,17 +213,19 @@ export function ActiveWorkoutView({
             </div>
 
             <div className="evolv-aw__telemetry-split evolv-tabular">
-              <div className="evolv-aw__stat">
+              <div className="evolv-aw__stat evolv-aw__stat--volume">
                 <span className="evolv-kicker">Total Volume</span>
                 <strong
                   key={stats.totalVolumeKg}
                   className="evolv-aw__stat-val evolv-aw__stat-val--accent"
                 >
-                  {stats.totalVolumeKg.toLocaleString()} kg
+                  {stats.totalVolumeKg.toLocaleString()}
+                  <span className="evolv-aw__stat-unit">kg</span>
                 </strong>
+                <span className="evolv-aw__stat-hint">Completed load &times; reps</span>
               </div>
 
-              <div className="evolv-aw__stat">
+              <div className="evolv-aw__stat evolv-aw__stat--exercises">
                 <span className="evolv-kicker">Exercises</span>
                 <strong
                   key={session.exercises.length}
@@ -231,6 +233,9 @@ export function ActiveWorkoutView({
                 >
                   {session.exercises.length}
                 </strong>
+                <span className="evolv-aw__stat-hint">
+                  {stats.totalSets} {stats.totalSets === 1 ? 'set' : 'sets'} logged
+                </span>
               </div>
             </div>
 

@@ -8,19 +8,13 @@
 .evolv-dashboard__telemetry {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  background: var(--surface);
-  border-top: 1px solid var(--border);
-  border-bottom: 1px solid var(--border);
-}
-
-.evolv-dashboard__telemetry > :first-child {
-  border-bottom: 1px solid var(--border);
+  gap: 1.25rem;
 }
 
 .evolv-dashboard__charts {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 2rem;
+  gap: 1.25rem;
 }
 
 /* Coordinated dashboard entrance sequence */
@@ -52,17 +46,13 @@
 
 @media (min-width: 1024px) {
   .evolv-dashboard__telemetry {
-    grid-template-columns: minmax(0, 4fr) minmax(0, 8fr);
-  }
-
-  .evolv-dashboard__telemetry > :first-child {
-    border-bottom: none;
-    border-right: 1px solid var(--border);
+    grid-template-columns: minmax(0, 4.5fr) minmax(0, 7.5fr);
+    gap: 1.5rem;
   }
 
   .evolv-dashboard__charts {
-    grid-template-columns: minmax(0, 6.2fr) minmax(0, 5.8fr);
-    gap: 2.5rem;
-    align-items: start;
+    grid-template-columns: minmax(0, 6fr) minmax(0, 6fr);
+    gap: 1.5rem;
+    align-items: stretch;
   }
 }

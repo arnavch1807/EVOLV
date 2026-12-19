@@ -16,15 +16,17 @@
   display: flex;
   flex-direction: column;
   gap: 0.45rem;
-  padding-left: 1rem;
-  border-left: 2px solid var(--accent);
+  padding-left: 1.125rem;
+  border-left: 3px solid var(--accent);
 }
 
 .evolv-nut-page__title {
-  font-size: clamp(1.85rem, 3.6vw, 2.75rem);
-  font-weight: 700;
-  line-height: 1.06;
-  letter-spacing: -0.03em;
+  font-family: var(--heading);
+  font-size: clamp(2.1rem, 4vw, 3.1rem);
+  font-weight: 800;
+  line-height: 1.02;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
   color: var(--text-h);
 }
 

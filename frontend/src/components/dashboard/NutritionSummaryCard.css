@@ -3,7 +3,21 @@
   flex-direction: column;
   justify-content: space-between;
   gap: 1rem;
-  padding: 1.25rem;
+  padding: 1.35rem;
+  background: var(--surface);
+  backdrop-filter: blur(10px);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--tone-calories);
+  border-radius: var(--radius-lg);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.05),
+    0 10px 28px rgba(0, 0, 0, 0.35);
+  transition: border-color var(--dur-fast) var(--ease-standard), transform var(--dur-fast) var(--ease-out);
+}
+
+.evolv-nutrition:hover {
+  border-color: rgba(245, 158, 11, 0.4);
+  transform: translateY(-2px);
 }
 
 .evolv-nutrition__header {

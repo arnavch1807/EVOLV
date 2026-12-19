@@ -230,14 +230,51 @@ def test_seed_idempotency_and_manual_edit_preservation(test_db_factory) -> None:
         assert db.get(Exercise, "chest-barbell-bench").name == "Barbell Bench Press"
 
 
-def test_exercise_catalogue_is_read_only(seeded_client: TestClient) -> None:
-    post_resp = seeded_client.post(
+def test_exercise_creation_requires_auth_and_persists_custom_exercise(
+    seeded_client: TestClient,
+) -> None:
+    unauth_resp = seeded_client.post(
         "/api/v1/exercises",
-        json={"id": "x", "name": "X", "muscle_group": "Chest", "is_bodyweight": False},
+        json={"name": "Cable Face Pull", "muscle_group": "Shoulders", "is_bodyweight": False},
     )
+    assert unauth_resp.status_code == 401
+
     delete_resp = seeded_client.delete("/api/v1/exercises/chest-barbell-bench")
-    assert post_resp.status_code == 405
     assert delete_resp.status_code == 405
+
+    reg_resp = seeded_client.post(
+        "/api/v1/auth/register",
+        json={
+            "display_name": "Custom Athlete",
+            "email": "custom@evolv.local",
+            "password": "StrongPassword123!",
+        },
+    )
+    assert reg_resp.status_code == 201
+    token = reg_resp.json()["access_token"]
+
+    created = seeded_client.post(
+        "/api/v1/exercises",
+        headers={"Authorization": f"Bearer {token}"},
+        json={"name": "Cable Face Pull", "muscle_group": "Shoulders", "is_bodyweight": False},
+    )
+    assert created.status_code == 201
+    body = created.json()
+    assert body["id"].startswith("custom-cable-face-pull")
+    assert body["name"] == "Cable Face Pull"
+    assert body["muscle_group"] == "Shoulders"
+    assert body["is_bodyweight"] is False
+
+    duplicate = seeded_client.post(
+        "/api/v1/exercises",
+        headers={"Authorization": f"Bearer {token}"},
+        json={"name": "  cable face pull  ", "muscle_group": "Shoulders", "is_bodyweight": False},
+    )
+    assert duplicate.status_code == 409
+
+    listed = seeded_client.get("/api/v1/exercises", params={"search": "Cable Face Pull"})
+    assert listed.status_code == 200
+    assert listed.json()["total"] == 1
 
 
 def test_database_error_returns_safe_503_without_leaking_details() -> None:

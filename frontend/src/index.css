@@ -1,33 +1,38 @@
 :root {
-  /* EVOLV Athletic Performance Palette */
-  --bg: #101110;
-  --surface: #171a17;
-  --surface-elevated: #202420;
-  --border: #2c322c;
-  --border-strong: #3b423b;
+  /* EVOLV Volt Obsidian Athletic Telemetry Palette */
+  --bg: #080b0a;
+  --surface: rgba(20, 25, 22, 0.9);
+  --surface-solid: #141916;
+  --surface-elevated: #1b221e;
+  --border: #28322c;
+  --border-strong: #39473f;
 
   --text-h: #f3f4f0;
-  --text: #c8cec6;
-  --text-muted: #8e968c;
+  --text: #d6dcd7;
+  --text-muted: #9ca8a0;
 
-  /* Selective athletic lime accent for primary performance & XP */
+  /* Electric Lime primary & Cyan telemetry accent */
   --accent: #b7f36b;
+  --accent-hover: #ccf893;
   --accent-bg: rgba(183, 243, 107, 0.12);
-  --accent-border: rgba(183, 243, 107, 0.35);
-  --accent-ink: #101110;
+  --accent-border: rgba(183, 243, 107, 0.4);
+  --accent-ink: #0b0d0c;
+  --cyan: #38bdf8;
+  --cyan-bg: rgba(56, 189, 248, 0.14);
+  --danger: #ef4444;
 
-  /* Restrained secondary & macro tones */
-  --amber: #e5a93c;
-  --tone-calories: #e5a93c;
-  --tone-protein: #86d97b;
-  --tone-carbs: #7ab3d6;
-  --tone-fats: #c98fb4;
+  /* Secondary & macro telemetry tones */
+  --amber: #f59e0b;
+  --tone-calories: #f59e0b;
+  --tone-protein: #b7f36b;
+  --tone-carbs: #38bdf8;
+  --tone-fats: #fb7185;
 
-  /* Architectural radii & subtle depth */
-  --radius-sm: 4px;
-  --radius-md: 6px;
-  --radius-lg: 8px;
-  --shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  /* Crisp athletic radii & subtle depth */
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
 
   /* Motion tokens */
   --dur-instant: 120ms;
@@ -44,8 +49,8 @@
   --press-scale: 0.98;
 
   /* Typography */
-  --sans: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  --heading: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --sans: 'Barlow', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --heading: 'Barlow Condensed', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --mono: ui-monospace, 'Cascadia Mono', Consolas, monospace;
 
   color-scheme: dark;
@@ -67,7 +72,14 @@
 body {
   margin: 0;
   min-height: 100svh;
-  background: var(--bg);
+  background-color: var(--bg);
+  background-image:
+    radial-gradient(ellipse 75% 45% at 15% -5%, rgba(183, 243, 107, 0.12), transparent 65%),
+    radial-gradient(ellipse 60% 45% at 88% 105%, rgba(56, 189, 248, 0.10), transparent 65%),
+    linear-gradient(rgba(183, 243, 107, 0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(183, 243, 107, 0.03) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 44px 44px, 44px 44px;
+  background-attachment: fixed;
   color: var(--text);
   overflow-x: hidden;
 }

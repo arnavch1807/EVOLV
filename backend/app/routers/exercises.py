@@ -1,15 +1,35 @@
 from __future__ import annotations
 
+import re
+import uuid
+
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import func, select
-from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.database import get_db
+from app.dependencies import get_current_user
+from app.models.user import User
 from app.models.workout import Exercise
-from app.schemas.exercise import ExerciseListResponse, ExerciseResponse, MuscleGroup
+from app.schemas.exercise import (
+    ExerciseCreateRequest,
+    ExerciseListResponse,
+    ExerciseResponse,
+    MuscleGroup,
+)
 
 router = APIRouter(prefix="/exercises", tags=["exercises"])
+
+
+def _build_custom_exercise_id(name: str, db: Session) -> str:
+    """Generate a unique slug identifier (<= 64 chars) for a custom exercise."""
+    base_slug = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-") or "exercise"
+    candidate = f"custom-{base_slug}"[:64].rstrip("-")
+    if db.get(Exercise, candidate) is None:
+        return candidate
+    suffix = uuid.uuid4().hex[:6]
+    return f"{candidate[:57].rstrip('-')}-{suffix}"
 
 
 def _escape_like_pattern(value: str) -> str:
@@ -84,6 +104,60 @@ def list_exercises(
         limit=limit,
         offset=offset,
     )
+
+
+@router.post(
+    "",
+    response_model=ExerciseResponse,
+    status_code=status.HTTP_201_CREATED,
+    summary="Create custom exercise",
+    description="Add a new exercise to the catalogue when it is not already listed.",
+    responses={
+        status.HTTP_401_UNAUTHORIZED: {"description": "Authentication required"},
+        status.HTTP_409_CONFLICT: {"description": "Exercise already exists"},
+    },
+)
+def create_exercise(
+    payload: ExerciseCreateRequest,
+    _current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> ExerciseResponse:
+    """Create a custom exercise in the catalogue for immediate workout logging."""
+    try:
+        existing = db.scalar(
+            select(Exercise).where(func.lower(Exercise.name) == payload.name.lower())
+        )
+        if existing is not None:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail=f"Exercise '{existing.name}' already exists in the catalogue.",
+            )
+
+        exercise = Exercise(
+            id=_build_custom_exercise_id(payload.name, db),
+            name=payload.name,
+            muscle_group=payload.muscle_group,
+            is_bodyweight=payload.is_bodyweight,
+        )
+        db.add(exercise)
+        db.commit()
+        db.refresh(exercise)
+    except HTTPException:
+        raise
+    except IntegrityError as exc:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="An exercise with this identifier already exists.",
+        ) from exc
+    except SQLAlchemyError as exc:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Database is currently unavailable.",
+        ) from exc
+
+    return ExerciseResponse.model_validate(exercise)
 
 
 @router.get(

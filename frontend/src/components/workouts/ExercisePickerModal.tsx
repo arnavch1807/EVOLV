@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { MUSCLE_GROUPS } from '../../data/exercises'
 import { isAbortError } from '../../services/apiClient'
-import { fetchExercises } from '../../services/api/exercisesApi'
+import { createExercise, fetchExercises } from '../../services/api/exercisesApi'
 import type { ExerciseDefinition, MuscleGroup } from '../../types/workout'
 import './ExercisePickerModal.css'
 
@@ -29,6 +29,12 @@ export function ExercisePickerModal({
   const [loading, setLoading] = useState(!exercisesProp)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [retryTick, setRetryTick] = useState(0)
+  const [creatingCustom, setCreatingCustom] = useState(false)
+  const [customName, setCustomName] = useState('')
+  const [customGroup, setCustomGroup] = useState<MuscleGroup>('Chest')
+  const [customBodyweight, setCustomBodyweight] = useState(false)
+  const [customSubmitting, setCustomSubmitting] = useState(false)
+  const [customError, setCustomError] = useState<string | null>(null)
 
   useEffect(() => {
     if (exercisesProp) {
@@ -80,6 +86,41 @@ export function ExercisePickerModal({
     return matchesGroup && matchesQuery
   })
 
+  const openCustomForm = () => {
+    setCustomName(query.trim())
+    setCustomGroup(selectedGroup === 'All' ? 'Chest' : selectedGroup)
+    setCustomBodyweight(false)
+    setCustomError(null)
+    setCreatingCustom(true)
+  }
+
+  const handleCreateCustomSubmit = async (event: FormEvent) => {
+    event.preventDefault()
+    const trimmed = customName.trim()
+    if (trimmed.length < 2) {
+      setCustomError('Enter an exercise name (at least 2 characters).')
+      return
+    }
+    setCustomSubmitting(true)
+    setCustomError(null)
+    try {
+      const created = await createExercise({
+        name: trimmed,
+        muscleGroup: customGroup,
+        isBodyweight: customBodyweight,
+      })
+      setLoadedExercises((prev) => [created, ...prev])
+      setCreatingCustom(false)
+      onSelect(created)
+    } catch (err) {
+      setCustomError(
+        err instanceof Error ? err.message : 'Unable to create custom exercise.'
+      )
+    } finally {
+      setCustomSubmitting(false)
+    }
+  }
+
   return (
     <div
       className="evolv-picker__backdrop"
@@ -100,14 +141,25 @@ export function ExercisePickerModal({
               Add Exercise
             </h2>
           </div>
-          <button
-            type="button"
-            className="evolv-picker__close"
-            onClick={onClose}
-            aria-label="Close exercise selector"
-          >
-            Close
-          </button>
+          <div className="evolv-picker__header-actions">
+            {!creatingCustom && (
+              <button
+                type="button"
+                className="evolv-picker__create-trigger"
+                onClick={openCustomForm}
+              >
+                + Custom Exercise
+              </button>
+            )}
+            <button
+              type="button"
+              className="evolv-picker__close"
+              onClick={onClose}
+              aria-label="Close exercise selector"
+            >
+              Close
+            </button>
+          </div>
         </div>
 
         <div className="evolv-picker__controls">
@@ -149,7 +201,83 @@ export function ExercisePickerModal({
         </div>
 
         <div className="evolv-picker__list-wrap">
-          {loading ? (
+          {creatingCustom ? (
+            <form
+              className="evolv-picker__custom-form"
+              onSubmit={(e) => {
+                void handleCreateCustomSubmit(e)
+              }}
+            >
+              <div className="evolv-picker__custom-head">
+                <p className="evolv-kicker">Custom Exercise</p>
+                <p className="evolv-picker__custom-sub">
+                  Save to your catalogue and add directly to this workout.
+                </p>
+              </div>
+
+              {customError && (
+                <p className="evolv-picker__custom-error" role="alert">
+                  {customError}
+                </p>
+              )}
+
+              <label className="evolv-picker__field">
+                <span>Exercise Name</span>
+                <input
+                  type="text"
+                  className="evolv-picker__input"
+                  value={customName}
+                  onChange={(e) => setCustomName(e.target.value)}
+                  placeholder="e.g., Cable Lateral Raise"
+                  maxLength={120}
+                  autoFocus
+                  required
+                />
+              </label>
+
+              <label className="evolv-picker__field">
+                <span>Muscle Group</span>
+                <select
+                  className="evolv-picker__input"
+                  value={customGroup}
+                  onChange={(e) => setCustomGroup(e.target.value as MuscleGroup)}
+                >
+                  {MUSCLE_GROUPS.map((group) => (
+                    <option key={group} value={group}>
+                      {group}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label className="evolv-picker__checkbox">
+                <input
+                  type="checkbox"
+                  checked={customBodyweight}
+                  onChange={(e) => setCustomBodyweight(e.target.checked)}
+                />
+                <span>Bodyweight exercise (optional added load)</span>
+              </label>
+
+              <div className="evolv-picker__custom-actions">
+                <button
+                  type="button"
+                  className="evolv-picker__close"
+                  onClick={() => setCreatingCustom(false)}
+                  disabled={customSubmitting}
+                >
+                  Back to List
+                </button>
+                <button
+                  type="submit"
+                  className="evolv-picker__create-submit"
+                  disabled={customSubmitting}
+                >
+                  {customSubmitting ? 'Saving…' : 'Create & Add'}
+                </button>
+              </div>
+            </form>
+          ) : loading ? (
             <p className="evolv-picker__empty">Loading exercise catalogue…</p>
           ) : loadError ? (
             <div className="evolv-picker__empty">
@@ -163,9 +291,16 @@ export function ExercisePickerModal({
               </button>
             </div>
           ) : filtered.length === 0 ? (
-            <p className="evolv-picker__empty">
-              No exercises match &ldquo;{query.trim()}&rdquo;.
-            </p>
+            <div className="evolv-picker__empty">
+              <p>No exercises match &ldquo;{query.trim()}&rdquo;.</p>
+              <button
+                type="button"
+                className="evolv-picker__create-trigger"
+                onClick={openCustomForm}
+              >
+                + Create &ldquo;{query.trim() || 'Custom Exercise'}&rdquo;
+              </button>
+            </div>
           ) : (
             <ul className="evolv-picker__list">
               {filtered.map((exercise) => {
@@ -203,6 +338,21 @@ export function ExercisePickerModal({
             </ul>
           )}
         </div>
+
+        {!creatingCustom && (
+          <div className="evolv-picker__footer">
+            <span className="evolv-picker__footer-hint">
+              Missing a movement?
+            </span>
+            <button
+              type="button"
+              className="evolv-picker__create-trigger"
+              onClick={openCustomForm}
+            >
+              + Create Custom Exercise
+            </button>
+          </div>
+        )}
       </div>
     </div>
   )
