@@ -14,11 +14,10 @@
 
 .evolv-page__title {
   font-family: var(--heading);
-  font-size: clamp(2.1rem, 4vw, 3.1rem);
-  font-weight: 800;
-  line-height: 1.02;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
+  font-size: clamp(2rem, 4vw, 3rem);
+  font-weight: 700;
+  line-height: 1.08;
+  letter-spacing: -0.02em;
   color: var(--text-h);
 }
 

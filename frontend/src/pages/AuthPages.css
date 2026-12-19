@@ -139,16 +139,21 @@
 .evolv-auth-submit {
   margin-top: 4px;
   min-height: 46px;
-  padding: 12px 16px;
+  padding: 12px 24px;
   border: none;
-  border-radius: var(--radius-md);
-  background: var(--accent);
+  border-radius: 999px;
+  background: linear-gradient(0deg, var(--accent-deep) 0%, var(--accent) 100%);
   color: var(--accent-ink);
   font: inherit;
   font-size: 0.95rem;
   font-weight: 700;
   cursor: pointer;
-  transition: opacity var(--dur-fast) var(--ease-standard);
+  transition: filter var(--dur-fast) var(--ease-standard), box-shadow var(--dur-fast) var(--ease-standard);
+}
+
+.evolv-auth-submit:hover:not(:disabled) {
+  filter: brightness(1.15);
+  box-shadow: 0 0 20px rgba(77, 54, 208, 0.75);
 }
 
 .evolv-auth-submit:disabled {

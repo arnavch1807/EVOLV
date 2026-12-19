@@ -274,8 +274,14 @@
 }
 
 .evolv-btn--primary {
-  background: var(--accent);
+  border-radius: 999px;
+  background: linear-gradient(0deg, var(--accent-deep) 0%, var(--accent) 100%);
   color: var(--accent-ink);
+}
+
+.evolv-btn--primary:hover:not(:disabled) {
+  filter: brightness(1.15);
+  box-shadow: 0 0 18px rgba(77, 54, 208, 0.7);
 }
 
 .evolv-btn--primary:hover {

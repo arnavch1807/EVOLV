@@ -1,4 +1,4 @@
-import type { MouseEvent, ReactNode } from 'react'
+import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react'
 import { NAV_ITEMS, type AppRoute } from '../../types/navigation'
 import { NavIcon } from './NavIcons'
 import './AppShell.css'
@@ -14,8 +14,85 @@ export interface AppShellProps {
  * responsive desktop/mobile navigation, and main content stage.
  */
 export function AppShell({ activeRoute, onNavigate, children }: AppShellProps) {
+  const [headerHidden, setHeaderHidden] = useState(false)
+  const [headerScrolled, setHeaderScrolled] = useState(false)
+  const mainRef = useRef<HTMLElement | null>(null)
+  const lastScrollY = useRef(0)
+
   const activeItem =
     NAV_ITEMS.find((item) => item.id === activeRoute) ?? NAV_ITEMS[0]
+
+  useEffect(() => {
+    const handleScroll = () => {
+      const currentY = window.scrollY
+      setHeaderScrolled(currentY > 20)
+      if (currentY > 96 && currentY > lastScrollY.current + 6) {
+        setHeaderHidden(true)
+      } else if (currentY < lastScrollY.current - 6 || currentY <= 48) {
+        setHeaderHidden(false)
+      }
+      lastScrollY.current = currentY
+    }
+
+    window.addEventListener('scroll', handleScroll, { passive: true })
+    return () => window.removeEventListener('scroll', handleScroll)
+  }, [])
+
+  useEffect(() => {
+    const container = mainRef.current
+    if (!container) {
+      return
+    }
+
+    const targets = new Set<Element>()
+    const collectTargets = () => {
+      const nodes = container.querySelectorAll(
+        'section, article, .evolv-card, .evolv-hero, .evolv-activity, .evolv-workout-chart, .evolv-nutrition-chart, .evolv-daily, .evolv-nutrition, .evolv-profile__xp'
+      )
+      nodes.forEach((node) => {
+        if (!targets.has(node)) {
+          targets.add(node)
+          node.classList.add('evolv-scroll-item')
+        }
+      })
+    }
+
+    collectTargets()
+
+    if (typeof IntersectionObserver === 'undefined') {
+      targets.forEach((el) => el.classList.add('evolv-scroll-item--visible'))
+      return
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            entry.target.classList.add('evolv-scroll-item--visible')
+            observer.unobserve(entry.target)
+          }
+        })
+      },
+      { threshold: 0.06, rootMargin: '0px 0px -20px 0px' }
+    )
+
+    targets.forEach((el) => observer.observe(el))
+
+    const mutationObserver = new MutationObserver(() => {
+      collectTargets()
+      targets.forEach((el) => {
+        if (!el.classList.contains('evolv-scroll-item--visible')) {
+          observer.observe(el)
+        }
+      })
+    })
+    mutationObserver.observe(container, { childList: true, subtree: true })
+
+    return () => {
+      observer.disconnect()
+      mutationObserver.disconnect()
+    }
+  }, [activeRoute])
 
   const handleLinkClick = (
     event: MouseEvent<HTMLAnchorElement>,
@@ -36,7 +113,15 @@ export function AppShell({ activeRoute, onNavigate, children }: AppShellProps) {
 
   return (
     <div className="evolv-shell">
-      <header className="evolv-shell__header">
+      <header
+        className={[
+          'evolv-shell__header',
+          headerScrolled ? 'evolv-shell__header--scrolled' : '',
+          headerHidden ? 'evolv-shell__header--hidden' : '',
+        ]
+          .filter(Boolean)
+          .join(' ')}
+      >
         <div className="evolv-shell__header-inner">
           <a
             href="/"
@@ -83,7 +168,7 @@ export function AppShell({ activeRoute, onNavigate, children }: AppShellProps) {
         </div>
       </header>
 
-      <main key={activeRoute} className="evolv-shell__main">
+      <main ref={mainRef} key={activeRoute} className="evolv-shell__main">
         {children}
       </main>
 

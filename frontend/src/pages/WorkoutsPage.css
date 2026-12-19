@@ -39,23 +39,25 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 2.75rem;
-  padding: 0.65rem 1.35rem;
+  min-height: 2.85rem;
+  padding: 0.7rem 1.75rem;
   border: none;
-  border-radius: var(--radius-sm);
-  background: var(--accent);
+  border-radius: 999px;
+  background: linear-gradient(0deg, var(--accent-deep) 0%, var(--accent) 100%);
   color: var(--accent-ink);
   font-family: var(--sans);
-  font-size: 0.9rem;
-  font-weight: 700;
+  font-size: 0.92rem;
+  font-weight: 600;
   cursor: pointer;
   transition:
-    opacity var(--dur-fast) var(--ease-out),
+    filter var(--dur-fast) var(--ease-out),
+    box-shadow var(--dur-fast) var(--ease-out),
     transform var(--dur-instant) var(--ease-out);
 }
 
 .evolv-workouts__start-btn:hover {
-  opacity: 0.92;
+  filter: brightness(1.15);
+  box-shadow: 0 0 20px rgba(77, 54, 208, 0.75);
 }
 
 .evolv-workouts__start-btn:active {
