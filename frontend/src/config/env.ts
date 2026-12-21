@@ -11,7 +11,7 @@ export function getEnvConfig(): FrontendEnvConfig {
     ? rawBaseUrl.replace(/\/+$/, '')
     : isDev
       ? 'http://localhost:8000/api/v1'
-      : ''
+      : '/api/v1'
 
   // Never expose or use development user identity in production builds.
   const devUserId = isDev
