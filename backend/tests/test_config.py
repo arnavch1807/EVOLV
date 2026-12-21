@@ -71,3 +71,10 @@ def test_production_requires_strong_jwt_secret_and_secure_cookie() -> None:
     )
     assert prod.cookie_secure_flag is True
     assert prod.jwt_signing_key == "strong-production-secret-32-chars-min"
+
+
+def test_cloud_postgres_url_prefixes_normalize_to_psycopg() -> None:
+    s1 = Settings(_env_file=None, DATABASE_URL="postgres://u:p@db.neon.tech/evolv?sslmode=require")
+    s2 = Settings(_env_file=None, DATABASE_URL="postgresql://u:p@db.neon.tech/evolv?sslmode=require")
+    assert s1.DATABASE_URL == "postgresql+psycopg://u:p@db.neon.tech/evolv?sslmode=require"
+    assert s2.DATABASE_URL == "postgresql+psycopg://u:p@db.neon.tech/evolv?sslmode=require"

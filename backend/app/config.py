@@ -1,3 +1,4 @@
+import os
 from functools import lru_cache
 from typing import Literal
 
@@ -55,9 +56,15 @@ class Settings(BaseSettings):
     @classmethod
     def validate_database_url(cls, value: str) -> str:
         cleaned = value.strip()
+        if cleaned == _DEFAULT_DEV_DATABASE_URL:
+            vercel_pg = (os.getenv("POSTGRES_URL") or "").strip()
+            if vercel_pg:
+                cleaned = vercel_pg
         if cleaned.startswith("postgres://"):
             cleaned = "postgresql+psycopg://" + cleaned[len("postgres://") :]
-        if not cleaned.startswith(("postgresql+psycopg://", "postgresql://")):
+        elif cleaned.startswith("postgresql://"):
+            cleaned = "postgresql+psycopg://" + cleaned[len("postgresql://") :]
+        if not cleaned.startswith("postgresql+psycopg://"):
             raise ValueError(
                 "DATABASE_URL must be a PostgreSQL connection URL "
                 "(e.g. postgresql+psycopg://user:password@localhost:5432/evolv)."
